@@ -1,0 +1,11 @@
+[project]
+name = "kyc-copilot"
+version = "0.1.0"
+description = "Customer Onboarding & KYC Copilot — LangGraph Multi-Agent System"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+pythonpath = ["."]
+testpaths = ["tests"]
