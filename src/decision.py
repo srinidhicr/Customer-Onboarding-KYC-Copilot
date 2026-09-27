@@ -1,0 +1,109 @@
+"""Deterministic Decision Aggregator and Human Review Gate."""
+
+from typing import Any, Dict, List
+from src.state import AggregatorDecision, OnboardingState
+
+
+def run_decision_aggregator(state: OnboardingState) -> Dict[str, Any]:
+    """LangGraph node: Deterministic Decision Aggregator.
+
+    Enforces deterministic KYC business rules without LLM drift:
+    - Sanctions / Watchlist hit -> REFER
+    - PEP match -> REFER
+    - HIGH risk rating -> REFER
+    - Missing or invalid required documents -> REQUEST_MORE
+    - Otherwise -> ACCEPT
+    """
+    case_id = state.get("case_id", "UNKNOWN")
+    doc_result = state.get("doc_verification_result") or {}
+    risk_result = state.get("risk_screening_result") or {}
+
+    sanctions_match = risk_result.get("sanctions_match", False)
+    pep_match = risk_result.get("pep_match", False)
+    risk_rating = risk_result.get("risk_rating", "LOW")
+    doc_status = doc_result.get("status", "PASS")
+    missing_docs = doc_result.get("missing_documents", [])
+    doc_exceptions = doc_result.get("exceptions", [])
+
+    reasons: List[str] = []
+    decision: str
+    status: str
+    requires_human_review = False
+
+    # 1. Sanctions Check (Highest priority -> REFER)
+    if sanctions_match:
+        decision = "REFER"
+        status = "HUMAN_REVIEW_REQUIRED"
+        requires_human_review = True
+        reasons.append("Mandatory referral: Applicant matched against synthetic sanctions watchlist.")
+
+    # 2. PEP Match Check (Mandatory review -> REFER)
+    elif pep_match:
+        decision = "REFER"
+        status = "HUMAN_REVIEW_REQUIRED"
+        requires_human_review = True
+        reasons.append("Mandatory referral: Applicant identified as Politically Exposed Person (PEP).")
+
+    # 3. High Risk Rating Check (High risk -> REFER)
+    elif risk_rating == "HIGH":
+        decision = "REFER"
+        status = "HUMAN_REVIEW_REQUIRED"
+        requires_human_review = True
+        reasons.append("Mandatory referral: Calculated risk rating is HIGH based on identified risk factors.")
+
+    # 4. Document Checks (Incomplete / Missing -> REQUEST_MORE)
+    elif doc_status in ["INCOMPLETE", "FAIL"] or missing_docs:
+        decision = "REQUEST_MORE"
+        status = "DOCUMENTS_REQUIRED"
+        requires_human_review = False
+        if missing_docs:
+            reasons.append(f"Missing required onboarding documents: {', '.join(missing_docs)}.")
+        if doc_exceptions:
+            reasons.extend(doc_exceptions)
+
+    # 5. Full Clearance (All checks passed -> ACCEPT)
+    else:
+        decision = "ACCEPT"
+        status = "APPROVED"
+        requires_human_review = False
+        reasons.append("All primary identity and address documents successfully verified against policy.")
+        reasons.append("Applicant risk screening completed with acceptable low/medium risk profile.")
+
+    aggregator_decision = AggregatorDecision(
+        decision=decision,  # type: ignore[arg-type]
+        status=status,      # type: ignore[arg-type]
+        reasons=reasons,
+        requires_human_review=requires_human_review,
+        case_id=case_id,
+    )
+
+    return {
+        "step_count": 1,
+        "decision": aggregator_decision.decision,
+        "decision_reasons": aggregator_decision.reasons,
+        "requires_human_review": aggregator_decision.requires_human_review,
+        "human_review_status": status if requires_human_review else "CLEARED",
+    }
+
+
+def run_human_review_gate(state: OnboardingState) -> Dict[str, Any]:
+    """LangGraph node: Human Review Gate.
+
+    Activated whenever requires_human_review is True.
+    Marks the case for human reviewer intervention and records audit findings.
+    """
+    case_id = state.get("case_id", "UNKNOWN")
+    reasons = state.get("decision_reasons", [])
+
+    return {
+        "step_count": 1,
+        "human_review_status": "PENDING_COMPLIANCE_OFFICER_SIGNOFF",
+        "errors": [
+            {
+                "type": "HUMAN_REVIEW_ESCALATION",
+                "case_id": case_id,
+                "reasons": reasons,
+                "status": "ESCALATED",
+            }
+        ],
+    }

@@ -1,13 +1,17 @@
 """CLI entry point for Customer Onboarding & KYC Copilot."""
 
-import sys
+import json
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
 import typer
 from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
 
 from src import __version__
 from src.config import settings
+from src.state import create_initial_state
+from src.graph import build_kyc_graph, create_sqlite_checkpointer
 
 app = typer.Typer(
     name="kyc-copilot",
@@ -46,6 +50,7 @@ def show_info():
     console.print(f"Gemini Model: [green]{settings.GEMINI_MODEL}[/green]")
     console.print(f"Base Directory: {settings.BASE_DIR}")
     console.print(f"Data Directory: {settings.DATA_DIR}")
+    console.print(f"SQLite DB: {settings.SQLITE_DB_PATH}")
 
 
 @app.command(name="run")
@@ -60,10 +65,68 @@ def run_case(
         dir_okay=False,
         readable=True,
     ),
+    db_path: Optional[str] = typer.Option(
+        None,
+        "--db",
+        help="Optional SQLite checkpoint database path override.",
+    ),
 ):
-    """Process a synthetic KYC applicant case (Execution enabled in Milestone M1)."""
-    console.print(f"[bold blue]Processing synthetic case:[/bold blue] {case}")
-    console.print("[yellow]Core agentic graph execution will be enabled in Milestone M1.[/yellow]")
+    """Process a synthetic KYC applicant case through the multi-agent graph."""
+    with open(case, "r", encoding="utf-8") as f:
+        case_data: Dict[str, Any] = json.load(f)
+
+    case_id = case_data.get("case_id", "UNKNOWN-CASE")
+    applicant_data = case_data.get("applicant_data", {})
+    raw_text = case_data.get("raw_applicant_text", "")
+    user_intent = case_data.get("user_intent", "full_onboarding")
+
+    console.print(f"\n[bold blue]=== Processing KYC Case: {case_id} ===[/bold blue]")
+
+    # Create initial state
+    initial_state = create_initial_state(
+        case_id=case_id,
+        applicant_data=applicant_data,
+        raw_applicant_text=raw_text,
+        user_intent=user_intent,
+    )
+
+    # Initialize SQLite Checkpointer
+    checkpointer = create_sqlite_checkpointer(db_path)
+    graph = build_kyc_graph(checkpointer=checkpointer)
+
+    # Execute graph with thread config
+    config = {"configurable": {"thread_id": case_id}}
+    final_state = graph.invoke(initial_state, config=config)
+
+    # Render structured results
+    decision = final_state.get("decision", "UNKNOWN")
+    decision_color = "green" if decision == "ACCEPT" else "yellow" if decision == "REQUEST_MORE" else "red"
+
+    table = Table(title=f"KYC Copilot Evaluation Result — {case_id}", show_header=True, header_style="bold magenta")
+    table.add_column("Property", style="dim", width=24)
+    table.add_column("Value")
+
+    table.add_row("Decision", f"[{decision_color} bold]{decision}[/{decision_color} bold]")
+    table.add_row("Human Review Required", str(final_state.get("requires_human_review", False)))
+    table.add_row("Human Review Status", str(final_state.get("human_review_status", "N/A")))
+    table.add_row("Risk Rating", str(final_state.get("risk_rating", "N/A")))
+    
+    doc_res = final_state.get("doc_verification_result") or {}
+    table.add_row("Doc Verification Status", str(doc_res.get("status", "N/A")))
+    table.add_row("Missing Documents", ", ".join(doc_res.get("missing_documents", [])) or "None")
+
+    routing = final_state.get("routing_decision") or {}
+    table.add_row("Supervisor Target", str(routing.get("target", "N/A")))
+    table.add_row("Execution Steps", str(final_state.get("step_count", 0)))
+
+    console.print(table)
+
+    reasons = final_state.get("decision_reasons", [])
+    if reasons:
+        reasons_text = "\n".join(f"• {r}" for r in reasons)
+        console.print(Panel(reasons_text, title="Decision Rationale", expand=False))
+
+    console.print(f"[bold green]✓ Checkpointed execution state to SQLite for case {case_id}[/bold green]\n")
 
 
 if __name__ == "__main__":

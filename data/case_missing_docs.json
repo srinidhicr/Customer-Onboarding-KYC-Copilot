@@ -1,0 +1,29 @@
+{
+  "case_id": "CASE-SYNTH-002",
+  "applicant_data": {
+    "identity": {
+      "full_name": "Elena Rostova-Synthetic",
+      "dob": "1992-11-23",
+      "country": "CAN",
+      "nationality": "Canadian"
+    },
+    "documents": [
+      {
+        "type": "PASSPORT",
+        "document_number": "SYNTH-CAN-123456",
+        "expiry_date": "2029-05-15",
+        "is_expired": false,
+        "issuing_country": "CAN"
+      }
+    ],
+    "risk_profile": {
+      "is_pep": false,
+      "is_sanctioned": false,
+      "risk_score": 15,
+      "high_risk_jurisdiction": false,
+      "adverse_media": false
+    }
+  },
+  "raw_applicant_text": "I submitted my passport. I do not have my utility bill with me today.",
+  "user_intent": "full_onboarding"
+}

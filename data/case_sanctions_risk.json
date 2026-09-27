@@ -1,0 +1,35 @@
+{
+  "case_id": "CASE-SYNTH-004",
+  "applicant_data": {
+    "identity": {
+      "full_name": "Viktor Bout-Synthetic",
+      "dob": "1967-01-13",
+      "country": "RUS",
+      "nationality": "Russian"
+    },
+    "documents": [
+      {
+        "type": "PASSPORT",
+        "document_number": "SYNTH-RUS-000111",
+        "expiry_date": "2028-12-31",
+        "is_expired": false,
+        "issuing_country": "RUS"
+      },
+      {
+        "type": "UTILITY_BILL",
+        "document_number": "SYNTH-UTIL-99900",
+        "date_issued": "2026-07-20",
+        "is_expired": false
+      }
+    ],
+    "risk_profile": {
+      "is_pep": false,
+      "is_sanctioned": true,
+      "risk_score": 99,
+      "high_risk_jurisdiction": true,
+      "adverse_media": true
+    }
+  },
+  "raw_applicant_text": "Applicant matches international sanctions list entity.",
+  "user_intent": "full_onboarding"
+}

@@ -1,0 +1,35 @@
+{
+  "case_id": "CASE-SYNTH-003",
+  "applicant_data": {
+    "identity": {
+      "full_name": "Maria Santos-Governor",
+      "dob": "1975-06-30",
+      "country": "ESP",
+      "nationality": "Spanish"
+    },
+    "documents": [
+      {
+        "type": "PASSPORT",
+        "document_number": "SYNTH-ESP-771122",
+        "expiry_date": "2032-10-01",
+        "is_expired": false,
+        "issuing_country": "ESP"
+      },
+      {
+        "type": "UTILITY_BILL",
+        "document_number": "SYNTH-UTIL-88123",
+        "date_issued": "2026-09-01",
+        "is_expired": false
+      }
+    ],
+    "risk_profile": {
+      "is_pep": true,
+      "is_sanctioned": false,
+      "risk_score": 85,
+      "high_risk_jurisdiction": false,
+      "adverse_media": false
+    }
+  },
+  "raw_applicant_text": "Applicant is a prominent regional public official.",
+  "user_intent": "full_onboarding"
+}
