@@ -85,18 +85,32 @@ async def _aread_resource(uri: str = "kyc-policy://corpus") -> Dict[str, Any]:
     return {}
 
 
+from opentelemetry.trace import SpanKind
+from src.observability.tracing import start_custom_span
+
+
 def call_mcp_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
-    """Synchronously invoke an MCP tool through langchain-mcp-adapters client."""
-    _, loop = _ensure_client_and_loop()
-    future = asyncio.run_coroutine_threadsafe(_ainvoke_tool(tool_name, args), loop)
-    return future.result(timeout=15)
+    """Synchronously invoke an MCP tool through langchain-mcp-adapters client with tracing."""
+    with start_custom_span(
+        f"mcp.{tool_name}",
+        attributes={"mcp.tool_name": tool_name, "mcp.args": args},
+        kind=SpanKind.CLIENT,
+    ):
+        _, loop = _ensure_client_and_loop()
+        future = asyncio.run_coroutine_threadsafe(_ainvoke_tool(tool_name, args), loop)
+        return future.result(timeout=15)
 
 
 def call_mcp_resource(uri: str = "kyc-policy://corpus") -> Dict[str, Any]:
-    """Synchronously read an MCP resource through langchain-mcp-adapters client."""
-    _, loop = _ensure_client_and_loop()
-    future = asyncio.run_coroutine_threadsafe(_aread_resource(uri), loop)
-    return future.result(timeout=15)
+    """Synchronously read an MCP resource through langchain-mcp-adapters client with tracing."""
+    with start_custom_span(
+        "mcp.read_resource",
+        attributes={"mcp.resource_uri": uri},
+        kind=SpanKind.CLIENT,
+    ):
+        _, loop = _ensure_client_and_loop()
+        future = asyncio.run_coroutine_threadsafe(_aread_resource(uri), loop)
+        return future.result(timeout=15)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

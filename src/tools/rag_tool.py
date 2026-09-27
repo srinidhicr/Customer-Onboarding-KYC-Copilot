@@ -17,6 +17,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 from src.tools.tool_logging import log_tool_call
+from src.observability.tracing import start_custom_span
 
 logger = logging.getLogger(__name__)
 
@@ -162,51 +163,55 @@ def retrieve_policy_chunks(
     error_msg = None
     results_list: List[Dict[str, Any]] = []
 
-    try:
-        collection = get_policy_collection()
-        where_clause = {"policy_id": filter_policy_id} if filter_policy_id else None
+    with start_custom_span(
+        "rag.retrieve_policy_chunks",
+        attributes={"rag.query": query, "rag.top_k": top_k, "rag.filter_policy_id": filter_policy_id or ""},
+    ):
+        try:
+            collection = get_policy_collection()
+            where_clause = {"policy_id": filter_policy_id} if filter_policy_id else None
 
-        query_res = collection.query(
-            query_texts=[query],
-            n_results=top_k,
-            where=where_clause,
+            query_res = collection.query(
+                query_texts=[query],
+                n_results=top_k,
+                where=where_clause,
+            )
+
+            if query_res and "documents" in query_res and query_res["documents"]:
+                docs = query_res["documents"][0]
+                metadatas = query_res["metadatas"][0] if query_res.get("metadatas") else []
+                ids = query_res["ids"][0] if query_res.get("ids") else []
+                distances = query_res["distances"][0] if query_res.get("distances") else []
+
+                for i, doc_text in enumerate(docs):
+                    meta = metadatas[i] if i < len(metadatas) else {}
+                    chunk_id = ids[i] if i < len(ids) else f"chunk_{i}"
+                    dist = distances[i] if i < len(distances) else 0.0
+
+                    results_list.append({
+                        "chunk_id": chunk_id,
+                        "policy_id": meta.get("policy_id", "UNKNOWN"),
+                        "policy_title": meta.get("policy_title", ""),
+                        "section": meta.get("section", ""),
+                        "source_file": meta.get("source_file", ""),
+                        "text": doc_text,
+                        "distance": round(float(dist), 4),
+                    })
+        except Exception as e:
+            status = "error"
+            error_msg = str(e)
+            logger.error(f"Error querying Chroma policy store: {e}")
+
+        latency_ms = (time.perf_counter() - start_time) * 1000
+        log_tool_call(
+            agent="policy_agent",
+            node="policy_retrieval",
+            tool_name="retrieve_policy_chunks",
+            args={"query": query, "top_k": top_k, "filter_policy_id": filter_policy_id},
+            result=results_list,
+            latency_ms=latency_ms,
+            status=status,
+            error_msg=error_msg,
         )
 
-        if query_res and "documents" in query_res and query_res["documents"]:
-            docs = query_res["documents"][0]
-            metadatas = query_res["metadatas"][0] if query_res.get("metadatas") else []
-            ids = query_res["ids"][0] if query_res.get("ids") else []
-            distances = query_res["distances"][0] if query_res.get("distances") else []
-
-            for i, doc_text in enumerate(docs):
-                meta = metadatas[i] if i < len(metadatas) else {}
-                chunk_id = ids[i] if i < len(ids) else f"chunk_{i}"
-                dist = distances[i] if i < len(distances) else 0.0
-
-                results_list.append({
-                    "chunk_id": chunk_id,
-                    "policy_id": meta.get("policy_id", "UNKNOWN"),
-                    "policy_title": meta.get("policy_title", ""),
-                    "section": meta.get("section", ""),
-                    "source_file": meta.get("source_file", ""),
-                    "text": doc_text,
-                    "distance": round(float(dist), 4),
-                })
-    except Exception as e:
-        status = "error"
-        error_msg = str(e)
-        logger.error(f"Error querying Chroma policy store: {e}")
-
-    latency_ms = (time.perf_counter() - start_time) * 1000
-    log_tool_call(
-        agent="policy_agent",
-        node="policy_retrieval",
-        tool_name="retrieve_policy_chunks",
-        args={"query": query, "top_k": top_k, "filter_policy_id": filter_policy_id},
-        result=results_list,
-        latency_ms=latency_ms,
-        status=status,
-        error_msg=error_msg,
-    )
-
-    return results_list
+        return results_list

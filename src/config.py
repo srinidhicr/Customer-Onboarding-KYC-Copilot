@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+os.environ.setdefault("PHOENIX_WORKING_DIR", str(BASE_DIR / "data" / "phoenix"))
 
 
 class Settings(BaseSettings):
@@ -37,6 +38,7 @@ class Settings(BaseSettings):
     # Observability
     PHOENIX_PROJECT_NAME: str = "kyc-copilot"
     PHOENIX_COLLECTOR_ENDPOINT: str = "http://localhost:6006"
+    PHOENIX_WORKING_DIR: str = str(BASE_DIR / "data" / "phoenix")
 
     # Project directories
     BASE_DIR: Path = BASE_DIR

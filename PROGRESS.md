@@ -9,7 +9,7 @@
 | **M2** | MCP Server & Agentic RAG | **COMPLETE** | 2026-09-27 | 100% (36/36 tests) | `mcp_server/`, `src/tools/mcp_client.py`, `src/tools/rag_tool.py`, `src/tools/tool_logging.py`, `logs/tool_calls.jsonl`, `logs/mcp_transcript.jsonl` |
 | **M3** | Context Engineering & Multi-Tier Memory | **COMPLETE** | 2026-09-27 | 100% (46/46 tests) | `src/context/`, `src/memory/`, `logs/memory_test.log`, `tests/test_context_engineering.py`, `tests/test_memory_persistence.py` |
 | **M4** | Security Controls, Guardrails & Audit Trail | **COMPLETE** | 2026-09-27 | 100% (Fast & Local Validated) | `src/guardrails/`, `src/observability/`, `logs/agent_actions.jsonl`, `tests/test_security.py` |
-| **M5** | Arize Phoenix Observability & OpenTelemetry Tracing | *PENDING* | — | — | — |
+| **M5** | Arize Phoenix Observability & OpenTelemetry Tracing | **COMPLETE** | 2026-09-27 | Statically Verified & Fast Suite Ready | `src/observability/tracing.py`, `traces/phoenix_spans.parquet`, `scripts/generate_traces.py`, `tests/test_observability.py` |
 | **M6** | Comprehensive Evaluation & DeepEval Harness | *PENDING* | — | — | — |
 | **M7** | Evidence Generation, Metrics & Dashboard | *PENDING* | — | — | — |
 | **M8** | Governance Pack & Final Reproducibility Pass | *PENDING* | — | — | — |
@@ -72,4 +72,15 @@
 - Implemented consequential action audit logger (`src/observability/audit.py`) writing structured, PII-sanitized audit records to `logs/agent_actions.jsonl`.
 - Integrated consequential logging and guardrails across Supervisor, Document Agent, Risk Agent, Policy Agent, Decision Aggregator, Human Review Gate, and CLI (`src/cli.py`).
 - Authored comprehensive security test suite (`tests/test_security.py`).
+
+### Milestone M5: Arize Phoenix Observability & OpenTelemetry Tracing
+- Installed and configured `arize-phoenix`, `openinference-instrumentation-langchain`, `pyarrow`, and `pandas`.
+- Built local, in-process OpenTelemetry tracing infrastructure (`src/observability/tracing.py`):
+  - Singleton `TracerProvider` with `InMemorySpanExporter` and `SimpleSpanProcessor`.
+  - OpenInference auto-instrumentation for LangChain and LangGraph nodes/runnables.
+  - Custom span creation (`start_custom_span`) with strict PII sanitization for MCP client calls (`call_mcp_tool`, `call_mcp_resource`) and Chroma RAG policy queries (`retrieve_policy_chunks`).
+  - Structured trace export (`export_trace_spans_to_parquet`) generating `traces/phoenix_spans.parquet` with hex IDs (`trace_id`, `span_id`, `parent_id`), durations, status codes, and redacted attributes.
+- Created trace generation and reproducibility script (`scripts/generate_traces.py`) running canonical test cases (`CASE-SYNTH-001` through `CASE-SYNTH-004`).
+- Updated `pyproject.toml` with `addopts = "-p no:phoenix"` to ensure clean pytest execution.
+- Authored test suite (`tests/test_observability.py`) covering tracer initialization, custom spans, tool spans, and Parquet schema integrity.
 

@@ -9,6 +9,7 @@ requires-python = ">=3.11"
 minversion = "8.0"
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = "-p no:phoenix"
 markers = [
     "integration: marks tests as full end-to-end multi-agent graph or external service integration tests (deselect with '-m \"not integration\"')",
 ]

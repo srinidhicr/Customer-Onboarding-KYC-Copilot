@@ -25,18 +25,22 @@ DOB_KEYS: Set[str] = {
 ID_DOC_KEYS: Set[str] = {
     "document_id",
     "document_number",
+    "document_num",
+    "doc_number",
     "passport_number",
+    "passport",
     "national_id_number",
+    "national_id",
     "ssn",
     "social_security_number",
     "tax_id",
     "id_number",
     "licence_number",
     "license_number",
-    "national_id",
     "id_doc_number",
     "account_number",
     "card_number",
+    "utility_bill_number",
 }
 
 # Regex patterns for free-text PII detection
@@ -46,8 +50,12 @@ PII_PATTERNS = [
     (re.compile(r"\b(0[1-9]|[12]\d|3[01])[-/](0[1-9]|1[0-2])[-/](19\d{2}|20[0-2]\d)\b"), "[REDACTED_DATE]"),
     # SSN pattern (XXX-XX-XXXX or 9 digits)
     (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED_SSN]"),
-    # Passport numbers (1 letter + 7-8 digits or standard 8-9 alphanumeric)
-    (re.compile(r"\b[A-Z][0-9]{7,9}\b"), "[REDACTED_PASSPORT]"),
+    # Synthetic document numbers (e.g. SYNTH-GBR-987211, SYNTH-UTIL-44219) but preserving case IDs (CASE-SYNTH-001)
+    (re.compile(r"(?<!CASE-)\bSYNTH-(?:[A-Za-z0-9]+-[A-Za-z0-9]+|[A-Za-z0-9]+)\b"), "[REDACTED_ID]"),
+    # Passport & license numbers (1-3 letters + 6-10 alphanumeric)
+    (re.compile(r"\b[A-Z]{1,3}[0-9]{6,10}\b"), "[REDACTED_PASSPORT]"),
+    # Standalone 9-digit identifiers
+    (re.compile(r"\b\d{9}\b"), "[REDACTED_ID]"),
     # Email addresses
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"), "[REDACTED_EMAIL]"),
     # Phone numbers
@@ -131,6 +139,15 @@ def sanitize_for_log(data: Any) -> Any:
         return [sanitize_for_log(item) for item in data]
 
     elif isinstance(data, str):
+        trimmed = data.strip()
+        if (trimmed.startswith("{") and trimmed.endswith("}")) or (trimmed.startswith("[") and trimmed.endswith("]")):
+            try:
+                parsed = json.loads(trimmed)
+                if isinstance(parsed, (dict, list)):
+                    sanitized_parsed = sanitize_for_log(parsed)
+                    return json.dumps(sanitized_parsed)
+            except Exception:
+                pass
         return mask_pii_text(data)
 
     elif isinstance(data, (int, float, bool)):

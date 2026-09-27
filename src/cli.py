@@ -14,6 +14,7 @@ from src.guardrails.input import InputValidationError, validate_applicant_input
 from src.guardrails.output import validate_guardrail_output
 from src.state import create_initial_state
 from src.graph import build_kyc_graph, create_sqlite_checkpointer
+from src.observability.tracing import init_tracing, start_custom_span
 from src.tools.mcp_client import mcp_get_applicant_case
 from mcp_server.tools import _normalize_applicant_case
 
@@ -104,6 +105,8 @@ def run_case(
         console.print("[bold red]Error:[/bold red] Please specify either --case (-c) or --case-id (-i).")
         raise typer.Exit(code=1)
 
+    init_tracing()
+
     # 1. INPUT GUARDRAIL VALIDATION
     try:
         validated_payload, quarantine_record = validate_applicant_input(case_data)
@@ -138,9 +141,10 @@ def run_case(
     checkpointer = create_sqlite_checkpointer(db_path)
     graph = build_kyc_graph(checkpointer=checkpointer)
 
-    # Execute graph with thread config
+    # Execute graph with thread config and root trace span
     config = {"configurable": {"thread_id": cid}}
-    raw_final_state = graph.invoke(initial_state, config=config)
+    with start_custom_span("kyc_onboarding_case", attributes={"case_id": cid, "user_intent": user_intent}):
+        raw_final_state = graph.invoke(initial_state, config=config)
 
     # 2. OUTPUT GUARDRAIL ENFORCEMENT
     final_state = validate_guardrail_output(raw_final_state)
