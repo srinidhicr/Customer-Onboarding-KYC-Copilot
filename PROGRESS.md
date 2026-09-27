@@ -8,7 +8,7 @@
 | **M1** | State Definition & LangGraph Agentic Core | **COMPLETE** | 2026-09-27 | 100% (18/18 tests) | `src/state.py`, `src/supervisor.py`, `src/agents/*.py`, `src/decision.py`, `src/graph.py`, `data/*.json`, `data/kyc_copilot.db` |
 | **M2** | MCP Server & Agentic RAG | **COMPLETE** | 2026-09-27 | 100% (36/36 tests) | `mcp_server/`, `src/tools/mcp_client.py`, `src/tools/rag_tool.py`, `src/tools/tool_logging.py`, `logs/tool_calls.jsonl`, `logs/mcp_transcript.jsonl` |
 | **M3** | Context Engineering & Multi-Tier Memory | **COMPLETE** | 2026-09-27 | 100% (46/46 tests) | `src/context/`, `src/memory/`, `logs/memory_test.log`, `tests/test_context_engineering.py`, `tests/test_memory_persistence.py` |
-| **M4** | Security Controls, Guardrails & Audit Trail | *PENDING* | — | — | — |
+| **M4** | Security Controls, Guardrails & Audit Trail | **COMPLETE** | 2026-09-27 | 100% (Fast & Local Validated) | `src/guardrails/`, `src/observability/`, `logs/agent_actions.jsonl`, `tests/test_security.py` |
 | **M5** | Arize Phoenix Observability & OpenTelemetry Tracing | *PENDING* | — | — | — |
 | **M6** | Comprehensive Evaluation & DeepEval Harness | *PENDING* | — | — | — |
 | **M7** | Evidence Generation, Metrics & Dashboard | *PENDING* | — | — | — |
@@ -57,3 +57,19 @@
 - Validated multi-session SQLite checkpoint recovery, cross-process LangMem persistence, zero cross-applicant memory leakage, and prompt-injection quarantine.
 - Generated machine-verifiable evidence artifact `logs/memory_test.log`.
 - All 46 tests passing (100% pass rate).
+
+### Milestone M4: Security Controls, Guardrails & Audit Trail
+- Created centralized PII detection, redaction, and log sanitization engine (`src/guardrails/pii.py`) with support for dictionary-key redactions (`[REDACTED_DOB]`, `[REDACTED_ID]`), free-text regex masking (dates, SSNs, passports, emails, phones), and Presidio integration fallback.
+- Implemented Input Guardrails (`src/guardrails/input.py`):
+  - Max payload size constraint (25KB).
+  - Strict Case ID syntax validation (`^[A-Za-z0-9_-]+$`) to prevent directory traversal / injection.
+  - Adversarial prompt-injection scanning and quarantining on free-text applicant notes.
+- Implemented Output Guardrails (`src/guardrails/output.py`):
+  - **High-Risk Decision Invariant:** High-risk or risk-hit applicants (sanctions match, PEP match, or `HIGH` risk rating) cannot receive an `ACCEPT` verdict under any circumstances; overridden to `REFER` with mandatory human review.
+  - Authentic policy citation verification against KYC corpus IDs (`KYC-001` through `KYC-007`).
+  - Output PII leakage protection.
+- Hardened FastMCP tool server (`mcp_server/tools.py`) against path traversal attacks in `get_applicant_case`.
+- Implemented consequential action audit logger (`src/observability/audit.py`) writing structured, PII-sanitized audit records to `logs/agent_actions.jsonl`.
+- Integrated consequential logging and guardrails across Supervisor, Document Agent, Risk Agent, Policy Agent, Decision Aggregator, Human Review Gate, and CLI (`src/cli.py`).
+- Authored comprehensive security test suite (`tests/test_security.py`).
+

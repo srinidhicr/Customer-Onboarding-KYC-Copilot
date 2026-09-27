@@ -8,6 +8,7 @@ from src.memory.manager import MemoryManager
 from src.state import DocumentCheck, DocumentVerificationResult, OnboardingState
 from src.tools.mcp_client import mcp_verify_document
 from src.tools.tool_logging import log_tool_call
+from src.observability.audit import log_agent_action
 
 
 def run_document_agent(state: OnboardingState) -> Dict[str, Any]:
@@ -152,6 +153,20 @@ def run_document_agent(state: OnboardingState) -> Dict[str, Any]:
     facts = extract_document_facts(doc_result.model_dump(), case_id)
     memory_mgr = MemoryManager()
     memory_refs = memory_mgr.persist_verified_facts(case_id, facts)
+
+    log_agent_action(
+        actor="document_agent",
+        action="verify_documents",
+        case_id=case_id,
+        decision=overall_status,
+        details={
+            "missing_documents": missing_docs,
+            "exceptions": exceptions,
+            "checks_count": len(checks),
+            "citations_count": len(citations),
+        },
+        status="COMPLETED",
+    )
 
     return {
         "step_count": 1,

@@ -8,6 +8,7 @@ from src.memory.manager import MemoryManager
 from src.state import OnboardingState, RiskScreeningResult
 from src.tools.mcp_client import mcp_screen_risk_lists
 from src.tools.tool_logging import log_tool_call
+from src.observability.audit import log_agent_action
 
 HIGH_RISK_JURISDICTIONS = ["XYZ-HighRiskLand", "SanctionedTerritory", "Freedonia-North"]
 
@@ -92,6 +93,20 @@ def run_risk_agent(state: OnboardingState) -> Dict[str, Any]:
     facts = extract_risk_facts(result.model_dump(), case_id)
     memory_mgr = MemoryManager()
     memory_refs = memory_mgr.persist_verified_facts(case_id, facts)
+
+    log_agent_action(
+        actor="risk_agent",
+        action="screen_risk",
+        case_id=case_id,
+        decision=risk_rating,
+        details={
+            "pep_match": pep_match,
+            "sanctions_match": sanctions_match,
+            "risk_factors": risk_factors,
+            "requires_review": requires_review,
+        },
+        status="COMPLETED",
+    )
 
     return {
         "step_count": 1,

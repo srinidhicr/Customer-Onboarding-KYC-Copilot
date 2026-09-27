@@ -1,6 +1,7 @@
 """Deterministic Decision Aggregator and Human Review Gate."""
 
 from typing import Any, Dict, List
+from src.observability.audit import log_agent_action
 from src.state import AggregatorDecision, OnboardingState
 
 
@@ -77,6 +78,23 @@ def run_decision_aggregator(state: OnboardingState) -> Dict[str, Any]:
         case_id=case_id,
     )
 
+    log_agent_action(
+        actor="decision_aggregator",
+        action="aggregate_decision",
+        case_id=case_id,
+        decision=decision,
+        details={
+            "status": status,
+            "requires_human_review": requires_human_review,
+            "reasons": reasons,
+            "sanctions_match": sanctions_match,
+            "pep_match": pep_match,
+            "risk_rating": risk_rating,
+            "doc_status": doc_status,
+        },
+        status="COMPLETED",
+    )
+
     return {
         "step_count": 1,
         "decision": aggregator_decision.decision,
@@ -94,6 +112,18 @@ def run_human_review_gate(state: OnboardingState) -> Dict[str, Any]:
     """
     case_id = state.get("case_id", "UNKNOWN")
     reasons = state.get("decision_reasons", [])
+
+    log_agent_action(
+        actor="human_review_gate",
+        action="escalate_to_human_review",
+        case_id=case_id,
+        decision="PENDING_REVIEW",
+        details={
+            "status": "PENDING_COMPLIANCE_OFFICER_SIGNOFF",
+            "reasons": reasons,
+        },
+        status="ESCALATED",
+    )
 
     return {
         "step_count": 1,

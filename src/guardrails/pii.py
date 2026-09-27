@@ -1,0 +1,145 @@
+"""Centralized PII Detection, Redaction, and Log Sanitization Engine.
+
+Security Invariant:
+  No plaintext identity document numbers (passports, national IDs, licenses, tax IDs)
+  or dates of birth (DOBs) may appear in application telemetry, MCP transcripts,
+  agent action audit trails, or trace logs.
+"""
+
+import json
+import logging
+import re
+from typing import Any, Dict, List, Optional, Set, Union
+
+logger = logging.getLogger(__name__)
+
+# Sensitive dictionary keys targeted for redaction
+DOB_KEYS: Set[str] = {
+    "dob",
+    "date_of_birth",
+    "birth_date",
+    "year_of_birth",
+    "birthdate",
+}
+
+ID_DOC_KEYS: Set[str] = {
+    "document_id",
+    "document_number",
+    "passport_number",
+    "national_id_number",
+    "ssn",
+    "social_security_number",
+    "tax_id",
+    "id_number",
+    "licence_number",
+    "license_number",
+    "national_id",
+    "id_doc_number",
+    "account_number",
+    "card_number",
+}
+
+# Regex patterns for free-text PII detection
+PII_PATTERNS = [
+    # Dates of birth / standard dates formatted YYYY-MM-DD or DD/MM/YYYY
+    (re.compile(r"\b(19\d{2}|20[0-2]\d)[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])\b"), "[REDACTED_DATE]"),
+    (re.compile(r"\b(0[1-9]|[12]\d|3[01])[-/](0[1-9]|1[0-2])[-/](19\d{2}|20[0-2]\d)\b"), "[REDACTED_DATE]"),
+    # SSN pattern (XXX-XX-XXXX or 9 digits)
+    (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED_SSN]"),
+    # Passport numbers (1 letter + 7-8 digits or standard 8-9 alphanumeric)
+    (re.compile(r"\b[A-Z][0-9]{7,9}\b"), "[REDACTED_PASSPORT]"),
+    # Email addresses
+    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"), "[REDACTED_EMAIL]"),
+    # Phone numbers
+    (re.compile(r"\b(\+\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"), "[REDACTED_PHONE]"),
+]
+
+# Attempt optional Presidio Analyzer / Anonymizer initialization
+_PRESIDIO_ANALYZER = None
+_PRESIDIO_ANONYMIZER = None
+
+try:
+    from presidio_analyzer import AnalyzerEngine
+    from presidio_anonymizer import AnonymizerEngine
+    _PRESIDIO_ANALYZER = AnalyzerEngine()
+    _PRESIDIO_ANONYMIZER = AnonymizerEngine()
+    logger.info("Presidio Analyzer and Anonymizer initialized successfully.")
+except Exception:
+    logger.debug("Presidio engine unavailable; operating with deterministic regex & key-redaction engine.")
+
+
+def mask_pii_text(text: str) -> str:
+    """Mask sensitive PII entities (DOBs, document numbers, SSNs, emails) in free-form text."""
+    if not isinstance(text, str) or not text:
+        return text
+
+    sanitized = text
+
+    # Apply Presidio if available
+    if _PRESIDIO_ANALYZER is not None and _PRESIDIO_ANONYMIZER is not None:
+        try:
+            results = _PRESIDIO_ANALYZER.analyze(
+                text=text,
+                entities=["PHONE_NUMBER", "EMAIL_ADDRESS", "US_SSN", "DATE_TIME", "PASSPORT", "US_DRIVER_LICENSE"],
+                language="en",
+            )
+            anonymized = _PRESIDIO_ANONYMIZER.anonymize(text=text, analyzer_results=results)
+            sanitized = anonymized.text
+        except Exception as e:
+            logger.warning(f"Presidio anonymization error: {e}. Falling back to regex.")
+
+    # Apply deterministic regex patterns
+    for pattern, replacement in PII_PATTERNS:
+        sanitized = pattern.sub(replacement, sanitized)
+
+    return sanitized
+
+
+def sanitize_for_log(data: Any) -> Any:
+    """Recursively redact sensitive identity keys and mask PII in text for audit/telemetry logs.
+
+    Guarantees:
+      - Dictionary keys matching DOB or ID documents are masked as REDACTED_DOB / REDACTED_ID.
+      - Pre-masked values (e.g. 'P987***321') are preserved.
+      - Free-text strings are scanned and sanitized.
+      - Arbitrary objects are converted safely without leaking raw attributes.
+    """
+    if data is None:
+        return None
+
+    if isinstance(data, dict):
+        sanitized_dict = {}
+        for k, v in data.items():
+            k_lower = str(k).lower().strip()
+            if k_lower in DOB_KEYS:
+                if isinstance(v, str) and "*" in v:
+                    sanitized_dict[k] = v
+                else:
+                    sanitized_dict[k] = "REDACTED_DOB"
+            elif k_lower in ID_DOC_KEYS:
+                if isinstance(v, str) and "*" in v:
+                    sanitized_dict[k] = v
+                else:
+                    sanitized_dict[k] = "REDACTED_ID"
+            elif isinstance(v, str):
+                sanitized_dict[k] = mask_pii_text(v)
+            else:
+                sanitized_dict[k] = sanitize_for_log(v)
+        return sanitized_dict
+
+    elif isinstance(data, list):
+        return [sanitize_for_log(item) for item in data]
+
+    elif isinstance(data, str):
+        return mask_pii_text(data)
+
+    elif isinstance(data, (int, float, bool)):
+        return data
+
+    elif hasattr(data, "model_dump"):
+        return sanitize_for_log(data.model_dump())
+
+    elif hasattr(data, "__dict__"):
+        return sanitize_for_log(data.__dict__)
+
+    return str(data)

@@ -11,6 +11,7 @@ from src.context.selector import select_supervisor_context
 from src.context.compressor import compress_conversation_history
 from src.context.isolator import isolate_untrusted_text
 from src.context.quarantine import check_and_quarantine_input
+from src.observability.audit import log_agent_action
 
 
 def _fallback_intent_classifier(user_intent: str, applicant_data: Dict[str, Any], raw_text: str) -> SupervisorDecision:
@@ -123,6 +124,21 @@ def run_supervisor(state: OnboardingState) -> Dict[str, Any]:
             supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
     else:
         supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
+
+    case_id = context.get("case_id", "UNKNOWN")
+    log_agent_action(
+        actor="supervisor",
+        action="routing_decision",
+        case_id=case_id,
+        decision=supervisor_decision.target,
+        details={
+            "intent": supervisor_decision.intent,
+            "confidence": supervisor_decision.confidence,
+            "reason": supervisor_decision.reason,
+            "quarantined": bool(quarantine_updates),
+        },
+        status="COMPLETED",
+    )
 
     output: Dict[str, Any] = {
         "step_count": 1,

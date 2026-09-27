@@ -1,6 +1,7 @@
 """KYC Policy Retrieval Agent (M2 with Chroma RAG)."""
 
 from typing import Any, Dict, List
+from src.observability.audit import log_agent_action
 from src.state import OnboardingState, PolicyCitation, PolicyQueryResult
 from src.tools.rag_tool import retrieve_policy_chunks
 
@@ -12,6 +13,7 @@ def run_policy_agent(state: OnboardingState) -> Dict[str, Any]:
     policy clauses from data/policy_corpus/, formats citations, and returns
     a structured PolicyQueryResult.
     """
+    case_id = state.get("case_id", "UNKNOWN")
     user_intent = state.get("user_intent", "")
     raw_text = state.get("raw_applicant_text", "")
     query = f"{user_intent} {raw_text}".strip()
@@ -47,6 +49,19 @@ def run_policy_agent(state: OnboardingState) -> Dict[str, Any]:
         relevant_clauses=relevant_clauses,
         citations=citations,
         summary=summary,
+    )
+
+    log_agent_action(
+        actor="policy_agent",
+        action="retrieve_policy",
+        case_id=case_id,
+        decision="SUCCESS",
+        details={
+            "query": query,
+            "citations_count": len(citations),
+            "policy_ids": [c.policy_id for c in citations],
+        },
+        status="COMPLETED",
     )
 
     return {

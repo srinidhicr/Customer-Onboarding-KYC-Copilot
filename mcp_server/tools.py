@@ -79,6 +79,11 @@ def _normalize_applicant_case(raw: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+import re
+
+SAFE_CASE_ID_REGEX = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Tool 1 – get_applicant_case
 # ─────────────────────────────────────────────────────────────────────────────
@@ -93,8 +98,12 @@ def get_applicant_case(case_id: str) -> Dict[str, Any]:
         Normalized applicant case dict compatible with OnboardingState.
 
     Raises:
+        ValueError: If case_id contains invalid characters or path traversal sequences.
         FileNotFoundError: If the case file does not exist.
     """
+    if not isinstance(case_id, str) or not SAFE_CASE_ID_REGEX.match(case_id.strip()):
+        raise ValueError(f"Invalid case_id format: '{case_id}'. Must match ^[A-Za-z0-9_-]+$")
+
     normalized_id = case_id.strip().upper()
     file_id = normalized_id.lower().replace("-", "_") + ".json"
     # Also try direct case_NNN.json format
@@ -102,8 +111,14 @@ def get_applicant_case(case_id: str) -> Dict[str, Any]:
     if not candidate.exists():
         # Try case_001.json from CASE-001
         parts = normalized_id.split("-")
-        if len(parts) == 2:
+        if len(parts) == 2 and parts[1].isdigit():
             candidate = APPLICANTS_DIR / f"case_{int(parts[1]):03d}.json"
+
+    # Defend against path traversal escape
+    resolved_candidate = candidate.resolve()
+    resolved_applicants_dir = APPLICANTS_DIR.resolve()
+    if not str(resolved_candidate).startswith(str(resolved_applicants_dir)):
+        raise ValueError(f"Access denied: Path traversal attempt detected in case_id '{case_id}'")
 
     if not candidate.exists():
         raise FileNotFoundError(

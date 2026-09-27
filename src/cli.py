@@ -10,6 +10,8 @@ from rich.table import Table
 
 from src import __version__
 from src.config import settings
+from src.guardrails.input import InputValidationError, validate_applicant_input
+from src.guardrails.output import validate_guardrail_output
 from src.state import create_initial_state
 from src.graph import build_kyc_graph, create_sqlite_checkpointer
 from src.tools.mcp_client import mcp_get_applicant_case
@@ -79,25 +81,46 @@ def run_case(
         help="Optional SQLite checkpoint database path override.",
     ),
 ):
-    """Process a synthetic KYC applicant case through the multi-agent graph."""
+    """Process a synthetic KYC applicant case through the multi-agent graph with guardrails."""
     if case_id:
         # Load through MCP client adapter over stdio transport
-        case_data = mcp_get_applicant_case(case_id)
+        try:
+            case_data = mcp_get_applicant_case(case_id)
+        except Exception as e:
+            console.print(f"[bold red]Error fetching case:[/bold red] {e}")
+            raise typer.Exit(code=1)
     elif case:
-        with open(case, "r", encoding="utf-8") as f:
-            raw_data: Dict[str, Any] = json.load(f)
-        if "customer" in raw_data and "applicant_data" not in raw_data:
-            case_data = _normalize_applicant_case(raw_data)
-        else:
-            case_data = raw_data
+        try:
+            with open(case, "r", encoding="utf-8") as f:
+                raw_data: Dict[str, Any] = json.load(f)
+            if "customer" in raw_data and "applicant_data" not in raw_data:
+                case_data = _normalize_applicant_case(raw_data)
+            else:
+                case_data = raw_data
+        except Exception as e:
+            console.print(f"[bold red]Error reading case file:[/bold red] {e}")
+            raise typer.Exit(code=1)
     else:
         console.print("[bold red]Error:[/bold red] Please specify either --case (-c) or --case-id (-i).")
         raise typer.Exit(code=1)
 
-    cid = case_data.get("case_id", "UNKNOWN-CASE")
-    applicant_data = case_data.get("applicant_data", {})
-    raw_text = case_data.get("raw_applicant_text", "")
-    user_intent = case_data.get("user_intent", "full_onboarding")
+    # 1. INPUT GUARDRAIL VALIDATION
+    try:
+        validated_payload, quarantine_record = validate_applicant_input(case_data)
+    except InputValidationError as ive:
+        console.print(f"[bold red]Input Guardrail Violation:[/bold red] {ive}")
+        raise typer.Exit(code=1)
+
+    if quarantine_record:
+        console.print(
+            f"[yellow]⚠️ Input Guardrail Warning:[/yellow] Adversarial instruction detected & quarantined.\n"
+            f"  Matched rules: {quarantine_record.get('matched_rules')}"
+        )
+
+    cid = validated_payload.get("case_id", "UNKNOWN-CASE")
+    applicant_data = validated_payload.get("applicant_data", {})
+    raw_text = validated_payload.get("raw_applicant_text", "")
+    user_intent = validated_payload.get("user_intent", "full_onboarding")
 
     console.print(f"\n[bold blue]=== Processing KYC Case: {cid} ===[/bold blue]")
 
@@ -108,6 +131,8 @@ def run_case(
         raw_applicant_text=raw_text,
         user_intent=user_intent,
     )
+    if quarantine_record:
+        initial_state["quarantined_content"] = [quarantine_record]
 
     # Initialize SQLite Checkpointer
     checkpointer = create_sqlite_checkpointer(db_path)
@@ -115,7 +140,10 @@ def run_case(
 
     # Execute graph with thread config
     config = {"configurable": {"thread_id": cid}}
-    final_state = graph.invoke(initial_state, config=config)
+    raw_final_state = graph.invoke(initial_state, config=config)
+
+    # 2. OUTPUT GUARDRAIL ENFORCEMENT
+    final_state = validate_guardrail_output(raw_final_state)
 
     # Render structured results
     decision = final_state.get("decision", "UNKNOWN")
