@@ -1,7 +1,10 @@
-"""Document Verification Agent (M2 with real MCP client integration)."""
+"""Document Verification Agent (M3 with context engineering & memory)."""
 
 import time
 from typing import Any, Dict, List
+from src.context.selector import select_document_context
+from src.context.writer import extract_document_facts
+from src.memory.manager import MemoryManager
 from src.state import DocumentCheck, DocumentVerificationResult, OnboardingState
 from src.tools.mcp_client import mcp_verify_document
 from src.tools.tool_logging import log_tool_call
@@ -10,11 +13,12 @@ from src.tools.tool_logging import log_tool_call
 def run_document_agent(state: OnboardingState) -> Dict[str, Any]:
     """LangGraph node: Document Verification Agent.
 
-    Uses langchain-mcp-adapters to invoke the verify_document MCP tool over
-    stdio on the FastMCP server, producing a structured DocumentVerificationResult.
+    Uses curated context payload, invokes verify_document over MCP client,
+    extracts durable facts, and persists them into Tier-3 memory.
     """
-    applicant_data = state.get("applicant_data", {})
-    documents = applicant_data.get("documents", [])
+    context = select_document_context(state)
+    case_id = context.get("case_id", "UNKNOWN")
+    documents = context.get("documents", [])
 
     checks: List[DocumentCheck] = []
     missing_docs: List[str] = []
@@ -144,8 +148,14 @@ def run_document_agent(state: OnboardingState) -> Dict[str, Any]:
         },
     )
 
+    # Extract verified durable facts and persist to Tier-3 memory
+    facts = extract_document_facts(doc_result.model_dump(), case_id)
+    memory_mgr = MemoryManager()
+    memory_refs = memory_mgr.persist_verified_facts(case_id, facts)
+
     return {
         "step_count": 1,
         "doc_verification_result": doc_result.model_dump(),
         "policy_citations": citations,
+        "memory_refs": memory_refs,
     }

@@ -2,12 +2,28 @@
 
 import tempfile
 from pathlib import Path
+import pytest
 from src.state import create_initial_state
 from src.graph import build_kyc_graph, create_sqlite_checkpointer
 
 
+def test_sqlite_checkpointer_direct_persistence():
+    """Verify create_sqlite_checkpointer directly initializes SQLite database (fast component test)."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        db_path = str(Path(tmp_dir) / "test_direct.db")
+        checkpointer = create_sqlite_checkpointer(db_path)
+        assert checkpointer is not None
+        assert Path(db_path).exists()
+        # Initialize tables using LangGraph checkpointer setup
+        checkpointer.setup()
+        cursor = checkpointer.conn.cursor()
+        tables = [row[0] for row in cursor.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+        assert "checkpoints" in tables
+
+
+@pytest.mark.integration
 def test_sqlite_checkpoint_persistence():
-    """Verify that graph state is persisted to SQLite checkpointer across calls."""
+    """Verify that full graph state is persisted to SQLite checkpointer across calls."""
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_path = str(Path(tmp_dir) / "test_checkpoints.db")
         checkpointer = create_sqlite_checkpointer(db_path)

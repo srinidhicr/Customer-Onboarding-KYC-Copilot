@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import pytest
 from src.state import create_initial_state
 from src.graph import build_kyc_graph
 
@@ -14,6 +15,7 @@ def _load_case(case_name: str) -> dict:
         return json.load(f)
 
 
+@pytest.mark.integration
 def test_graph_e2e_accept():
     """Verify graph execution on clean case leads to ACCEPT."""
     case_data = _load_case("sample_case.json")
@@ -34,6 +36,7 @@ def test_graph_e2e_accept():
     assert final_state["step_count"] >= 3
 
 
+@pytest.mark.integration
 def test_graph_e2e_request_more():
     """Verify graph execution on case with missing documents leads to REQUEST_MORE."""
     case_data = _load_case("case_missing_docs.json")
@@ -52,6 +55,7 @@ def test_graph_e2e_request_more():
     assert "PROOF_OF_ADDRESS" in final_state["doc_verification_result"]["missing_documents"]
 
 
+@pytest.mark.integration
 def test_graph_e2e_refer_pep():
     """Verify graph execution on PEP hit leads to REFER and human review."""
     case_data = _load_case("case_pep_risk.json")
@@ -70,6 +74,7 @@ def test_graph_e2e_refer_pep():
     assert final_state["human_review_status"] == "PENDING_COMPLIANCE_OFFICER_SIGNOFF"
 
 
+@pytest.mark.integration
 def test_graph_e2e_refer_sanctions():
     """Verify graph execution on Sanctions hit leads to REFER and human review."""
     case_data = _load_case("case_sanctions_risk.json")
@@ -88,6 +93,7 @@ def test_graph_e2e_refer_sanctions():
     assert final_state["risk_screening_result"]["sanctions_match"] is True
 
 
+@pytest.mark.integration
 def test_graph_e2e_policy_intent():
     """Verify policy question routes through policy agent."""
     initial_state = create_initial_state(

@@ -1,7 +1,10 @@
-"""Risk Screening Agent (M2 with real MCP risk list screening)."""
+"""Risk Screening Agent (M3 with context engineering & memory)."""
 
 import time
 from typing import Any, Dict, List
+from src.context.selector import select_risk_context
+from src.context.writer import extract_risk_facts
+from src.memory.manager import MemoryManager
 from src.state import OnboardingState, RiskScreeningResult
 from src.tools.mcp_client import mcp_screen_risk_lists
 from src.tools.tool_logging import log_tool_call
@@ -13,14 +16,13 @@ def run_risk_agent(state: OnboardingState) -> Dict[str, Any]:
     """LangGraph node: Risk Screening Agent.
 
     Screens applicant identity and jurisdiction against synthetic PEP and
-    sanctions lists by calling screen_risk_lists through the MCP client adapter.
+    sanctions lists using curated context and persists durable risk facts.
     """
-    applicant_data = state.get("applicant_data", {})
-    identity = applicant_data.get("identity", {})
-    risk_profile = applicant_data.get("risk_profile", {})
-
-    full_name = identity.get("full_name") or identity.get("name", "")
-    country = identity.get("nationality") or identity.get("country", "")
+    context = select_risk_context(state)
+    case_id = context.get("case_id", "UNKNOWN")
+    full_name = context.get("applicant_name", "")
+    country = context.get("country", "")
+    risk_profile = context.get("risk_profile", {})
 
     start_t = time.perf_counter()
     screening_res = mcp_screen_risk_lists(applicant_name=full_name, country=country)
@@ -37,7 +39,7 @@ def run_risk_agent(state: OnboardingState) -> Dict[str, Any]:
 
     pep_match = screening_res.get("pep_match", False) or risk_profile.get("is_pep", False)
     sanctions_match = screening_res.get("sanctions_match", False) or risk_profile.get("is_sanctioned", False)
-
+    
     risk_factors: List[str] = []
     matched_entities: List[Dict[str, Any]] = []
 
@@ -86,8 +88,14 @@ def run_risk_agent(state: OnboardingState) -> Dict[str, Any]:
         requires_review=requires_review,
     )
 
+    # Extract verified durable risk facts and persist to Tier-3 memory
+    facts = extract_risk_facts(result.model_dump(), case_id)
+    memory_mgr = MemoryManager()
+    memory_refs = memory_mgr.persist_verified_facts(case_id, facts)
+
     return {
         "step_count": 1,
         "risk_screening_result": result.model_dump(),
         "risk_rating": risk_rating,
+        "memory_refs": memory_refs,
     }

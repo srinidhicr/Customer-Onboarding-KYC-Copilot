@@ -7,27 +7,41 @@ Provides synchronous and asynchronous tool invocation interfaces for LangGraph w
 import asyncio
 import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import threading
 from typing import Any, Dict, List, Optional
 
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
+_LOOP: Optional[asyncio.AbstractEventLoop] = None
+_THREAD: Optional[threading.Thread] = None
 _CLIENT: Optional[MultiServerMCPClient] = None
-_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mcp-client-worker")
+_LOCK = threading.Lock()
+
+
+def _ensure_client_and_loop() -> tuple[MultiServerMCPClient, asyncio.AbstractEventLoop]:
+    """Ensure dedicated background event loop and MCP client are initialized."""
+    global _LOOP, _THREAD, _CLIENT
+    with _LOCK:
+        if _LOOP is None or _THREAD is None or not _THREAD.is_alive():
+            _LOOP = asyncio.new_event_loop()
+            _THREAD = threading.Thread(
+                target=_LOOP.run_forever, daemon=True, name="mcp-client-loop"
+            )
+            _THREAD.start()
+            _CLIENT = MultiServerMCPClient({
+                "kyc_copilot_server": {
+                    "command": sys.executable,
+                    "args": ["-m", "mcp_server.server"],
+                    "transport": "stdio",
+                }
+            })
+        return _CLIENT, _LOOP
 
 
 def get_mcp_client() -> MultiServerMCPClient:
     """Get or initialize the singleton MultiServerMCPClient instance."""
-    global _CLIENT
-    if _CLIENT is None:
-        _CLIENT = MultiServerMCPClient({
-            "kyc_copilot_server": {
-                "command": sys.executable,
-                "args": ["-m", "mcp_server.server"],
-                "transport": "stdio",
-            }
-        })
-    return _CLIENT
+    client, _ = _ensure_client_and_loop()
+    return client
 
 
 async def _ainvoke_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -73,14 +87,16 @@ async def _aread_resource(uri: str = "kyc-policy://corpus") -> Dict[str, Any]:
 
 def call_mcp_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     """Synchronously invoke an MCP tool through langchain-mcp-adapters client."""
-    future = _EXECUTOR.submit(lambda: asyncio.run(_ainvoke_tool(tool_name, args)))
-    return future.result()
+    _, loop = _ensure_client_and_loop()
+    future = asyncio.run_coroutine_threadsafe(_ainvoke_tool(tool_name, args), loop)
+    return future.result(timeout=15)
 
 
 def call_mcp_resource(uri: str = "kyc-policy://corpus") -> Dict[str, Any]:
     """Synchronously read an MCP resource through langchain-mcp-adapters client."""
-    future = _EXECUTOR.submit(lambda: asyncio.run(_aread_resource(uri)))
-    return future.result()
+    _, loop = _ensure_client_and_loop()
+    future = asyncio.run_coroutine_threadsafe(_aread_resource(uri), loop)
+    return future.result(timeout=15)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

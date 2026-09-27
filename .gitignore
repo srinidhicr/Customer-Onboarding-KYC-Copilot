@@ -54,8 +54,10 @@ htmlcov/
 *.sqlite
 *.sqlite3
 
-# Chroma DB local storage
+# Chroma DB and LangMem local storage
 data/chroma_db/
+data/langmem_store.json
+data/*.json.bak
 .chroma/
 
 # Large local trace and report artifacts (keep folder structure via .gitkeep)

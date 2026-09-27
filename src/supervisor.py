@@ -1,12 +1,16 @@
-"""Supervisor Agent for intent classification and conditional capability routing."""
+"""Supervisor Agent for intent classification and conditional capability routing (M3 with context engineering)."""
 
 import json
-from typing import Any, Dict
+from typing import Any, Dict, List
 from pydantic import ValidationError
 
 from src.config import settings
 from src.state import OnboardingState, SupervisorDecision
 from src.agents.prompts import SUPERVISOR_SYSTEM_PROMPT
+from src.context.selector import select_supervisor_context
+from src.context.compressor import compress_conversation_history
+from src.context.isolator import isolate_untrusted_text
+from src.context.quarantine import check_and_quarantine_input
 
 
 def _fallback_intent_classifier(user_intent: str, applicant_data: Dict[str, Any], raw_text: str) -> SupervisorDecision:
@@ -60,10 +64,22 @@ def _fallback_intent_classifier(user_intent: str, applicant_data: Dict[str, Any]
 
 
 def run_supervisor(state: OnboardingState) -> Dict[str, Any]:
-    """LangGraph node: Supervisor routing logic."""
-    user_intent = state.get("user_intent", "full_onboarding")
+    """LangGraph node: Supervisor routing logic with context curation & isolation."""
+    context = select_supervisor_context(state)
+    user_intent = context.get("user_intent") or state.get("user_intent", "full_onboarding")
     applicant_data = state.get("applicant_data", {})
     raw_text = state.get("raw_applicant_text", "")
+    history = context.get("conversation_history", [])
+
+    # Scan and quarantine any adversarial payloads
+    clean_text, quarantine_record = check_and_quarantine_input(raw_text, source="raw_applicant_text")
+    quarantine_updates: List[Dict[str, Any]] = [quarantine_record] if quarantine_record else []
+
+    # Compress conversation history if long
+    history_summary, recent_turns = compress_conversation_history(history, max_recent_turns=4)
+
+    # Isolate untrusted applicant text
+    isolated_notes = isolate_untrusted_text(clean_text, label="APPLICANT_NOTES")
 
     supervisor_decision: SupervisorDecision
 
@@ -77,28 +93,43 @@ def run_supervisor(state: OnboardingState) -> Dict[str, Any]:
                 temperature=0.0,
             )
             structured_llm = llm.with_structured_output(SupervisorDecision)
-            prompt = (
-                f"{SUPERVISOR_SYSTEM_PROMPT}\n\n"
-                f"Case ID: {state.get('case_id', 'UNKNOWN')}\n"
-                f"Declared Intent: {user_intent}\n"
-                f"Applicant Summary: {json.dumps(applicant_data.get('identity', {}))}\n"
-                f"Raw Applicant Notes: {raw_text}\n"
-            )
+            
+            prior_facts = context.get("prior_verified_facts", [])
+            prompt_parts = [
+                SUPERVISOR_SYSTEM_PROMPT,
+                f"Case ID: {context.get('case_id', 'UNKNOWN')}",
+                f"Declared Intent: {user_intent}",
+                f"Applicant Name: {context.get('applicant_name', 'UNKNOWN')}",
+                f"Documents Count: {context.get('doc_count', 0)}",
+            ]
+            if prior_facts:
+                fact_lines = [f"- {f.get('key')}: {f.get('fact', str(f.get('value', '')))}" for f in prior_facts]
+                prompt_parts.append("Known Verified Durable Facts (Tier-3 Memory):\n" + "\n".join(fact_lines))
+            if history_summary:
+                prompt_parts.append(history_summary)
+            if isolated_notes:
+                prompt_parts.append(isolated_notes)
+
+            prompt = "\n\n".join(prompt_parts)
             result = structured_llm.invoke(prompt)
             if isinstance(result, SupervisorDecision):
                 supervisor_decision = result
             elif isinstance(result, dict):
                 supervisor_decision = SupervisorDecision(**result)
             else:
-                supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, raw_text)
-        except Exception as e:
+                supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
+        except Exception:
             # Graceful fallback to deterministic classifier on error
-            supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, raw_text)
+            supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
     else:
-        supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, raw_text)
+        supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
 
-    return {
+    output: Dict[str, Any] = {
         "step_count": 1,
         "routing_decision": supervisor_decision.model_dump(),
         "user_intent": supervisor_decision.intent,
     }
+    if quarantine_updates:
+        output["quarantined_content"] = quarantine_updates
+
+    return output

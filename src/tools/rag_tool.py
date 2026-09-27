@@ -6,10 +6,15 @@ with metadata citations.
 """
 
 import logging
+import os
 import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+# Ensure huggingface / sentence-transformers operates offline if model is cached or fails fast
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 from src.tools.tool_logging import log_tool_call
 
