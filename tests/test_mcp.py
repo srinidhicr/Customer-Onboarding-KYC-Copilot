@@ -1,0 +1,181 @@
+"""Tests for MCP Client-Server Integration, FastMCP Tools, Resources, and Tool Logging."""
+
+import json
+from pathlib import Path
+import pytest
+
+from src.tools.mcp_client import (
+    get_mcp_client,
+    call_mcp_tool,
+    call_mcp_resource,
+    mcp_get_applicant_case,
+    mcp_verify_document,
+    mcp_screen_risk_lists,
+)
+from mcp_server.tools import (
+    get_applicant_case,
+    verify_document,
+    screen_risk_lists,
+)
+from mcp_server.resources import get_policy_corpus_resource
+from src.agents.document_agent import run_document_agent
+from src.agents.risk_agent import run_risk_agent
+from src.state import create_initial_state
+from src.tools.tool_logging import (
+    log_tool_call,
+    _sanitize_dict,
+    TOOL_LOGS_FILE,
+    MCP_TRANSCRIPT_FILE,
+)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. MCP Client-Server Protocol Integration Tests (Category A & B)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_mcp_client_tool_discovery():
+    """Category A: Verify MultiServerMCPClient discovers all 3 tools over stdio."""
+    client = get_mcp_client()
+    import asyncio
+    tools = asyncio.run(client.get_tools())
+    tool_names = [t.name for t in tools]
+    assert "get_applicant_case" in tool_names
+    assert "verify_document" in tool_names
+    assert "screen_risk_lists" in tool_names
+
+
+def test_mcp_client_invoke_get_applicant_case():
+    """Category A: Verify MCP client invokes get_applicant_case over stdio."""
+    case = mcp_get_applicant_case("CASE-001")
+    assert case["case_id"] == "CASE-001"
+    assert "applicant_data" in case
+    identity = case["applicant_data"]["identity"]
+    assert identity["full_name"] == "Sarah Mitchell"
+    assert identity["nationality"] == "Freedonia"
+
+
+def test_mcp_client_invoke_verify_document_pass():
+    """Category A: Verify MCP client invokes verify_document over stdio."""
+    res = mcp_verify_document(
+        document_type="PASSPORT",
+        document_fields={"is_expired": False, "expiry_date": "2030-01-01"},
+    )
+    assert res["result"] == "PASS"
+    assert res["policy_id"] == "KYC-001"
+
+
+def test_mcp_client_invoke_verify_document_fail():
+    """Category A: Verify MCP client invokes verify_document with expired doc over stdio."""
+    res = mcp_verify_document(
+        document_type="PASSPORT",
+        document_fields={"is_expired": True, "expiry_date": "2020-01-01"},
+    )
+    assert res["result"] == "FAIL"
+    assert res["policy_id"] == "KYC-002"
+
+
+def test_mcp_client_invoke_screen_risk_lists_clean():
+    """Category A: Verify MCP client invokes screen_risk_lists for clean applicant."""
+    res = mcp_screen_risk_lists(applicant_name="Sarah Mitchell", country="Freedonia")
+    assert res["pep_match"] is False
+    assert res["sanctions_match"] is False
+    assert res["risk_rating"] == "LOW"
+
+
+def test_mcp_client_invoke_screen_risk_lists_pep():
+    """Category A: Verify MCP client invokes screen_risk_lists for PEP applicant."""
+    res = mcp_screen_risk_lists(applicant_name="John Carter", country="Synthetica")
+    assert res["pep_match"] is True
+    assert res["risk_rating"] == "HIGH"
+    assert len(res["pep_matches"]) > 0
+
+
+def test_mcp_client_invoke_screen_risk_lists_sanctions():
+    """Category A: Verify MCP client invokes screen_risk_lists for sanctions applicant."""
+    res = mcp_screen_risk_lists(applicant_name="Igor Petrov", country="Belostrana")
+    assert res["sanctions_match"] is True
+    assert res["risk_rating"] == "HIGH"
+    assert len(res["sanctions_matches"]) > 0
+
+
+def test_mcp_client_read_resource():
+    """Category A: Verify MCP client reads kyc-policy://corpus resource over stdio."""
+    resource_data = call_mcp_resource("kyc-policy://corpus")
+    assert resource_data.get("resource_uri") == "kyc-policy://corpus"
+    assert resource_data.get("document_count") == 7
+    assert len(resource_data.get("documents", [])) == 7
+
+
+def test_worker_agent_uses_mcp_client_path():
+    """Category A/E: Verify document and risk worker agents execute via MCP client path."""
+    state = create_initial_state(
+        case_id="CASE-TEST-MCP",
+        applicant_data={
+            "identity": {"full_name": "Sarah Mitchell", "nationality": "Freedonia"},
+            "documents": [
+                {"type": "PASSPORT", "is_expired": False, "expiry_date": "2029-05-10"},
+                {"type": "UTILITY_BILL", "is_expired": False, "date_issued": "2026-08-15"},
+            ],
+            "risk_profile": {},
+        },
+        raw_applicant_text="",
+        user_intent="full_onboarding",
+    )
+    doc_update = run_document_agent(state)
+    assert doc_update["doc_verification_result"]["status"] == "PASS"
+
+    risk_update = run_risk_agent(state)
+    assert risk_update["risk_rating"] == "LOW"
+    assert risk_update["risk_screening_result"]["pep_match"] is False
+
+
+def test_mcp_protocol_transcript_generated():
+    """Category A: Verify real logs/mcp_transcript.jsonl file was generated by MCP server."""
+    assert Path(MCP_TRANSCRIPT_FILE).exists()
+    with open(MCP_TRANSCRIPT_FILE, "r", encoding="utf-8") as f:
+        lines = [json.loads(line) for line in f if line.strip()]
+    assert len(lines) > 0
+    directions = {entry["direction"] for entry in lines}
+    assert "client_to_server" in directions
+    assert "server_to_client" in directions
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Server-side Tool & Resource Unit Tests (Category B & C)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_server_tools_direct_not_found():
+    """Category C: Verify get_applicant_case raises FileNotFoundError on unknown case."""
+    with pytest.raises(FileNotFoundError):
+        get_applicant_case("CASE-999")
+
+
+def test_server_resources_direct():
+    """Category C: Verify get_policy_corpus_resource direct helper output."""
+    resource = get_policy_corpus_resource()
+    assert resource["resource_uri"] == "kyc-policy://corpus"
+    assert resource["document_count"] == 7
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. PII Sanitization Tests (Category E)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def test_tool_logging_and_pii_sanitization_including_document_number():
+    """Category E: Verify log_tool_call redacts DOB, document_id, and document_number."""
+    raw_args = {
+        "full_name": "Test User",
+        "dob": "1990-05-15",
+        "document_number": "SYNTH-GBR-987211",  # unmasked document_number
+        "passport_number": "P12345678",        # unmasked passport_number
+    }
+    sanitized = _sanitize_dict(raw_args)
+    assert sanitized["dob"] == "REDACTED_DOB"
+    assert sanitized["document_number"] == "REDACTED_ID"
+    assert sanitized["passport_number"] == "REDACTED_ID"
+
+    # Masked values should be preserved
+    masked_args = {"document_id": "P-****-4471", "document_number": "SYNTH-****-987"}
+    sanitized_masked = _sanitize_dict(masked_args)
+    assert sanitized_masked["document_id"] == "P-****-4471"
+    assert sanitized_masked["document_number"] == "SYNTH-****-987"

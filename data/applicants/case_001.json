@@ -1,0 +1,25 @@
+{
+  "case_id": "CASE-001",
+  "customer": {
+    "name": "Sarah Mitchell",
+    "dob": "1990-06-**",
+    "document_id": "P-****-4471",
+    "nationality": "Freedonia",
+    "occupation": "Software Engineer"
+  },
+  "documents": [
+    {
+      "type": "passport",
+      "status": "valid",
+      "expiry_date": "2029-05-10"
+    },
+    {
+      "type": "address_proof",
+      "status": "valid",
+      "issued_date": "2026-08-15"
+    }
+  ],
+  "applicant_notes": "Looking forward to opening my new savings account, please let me know if you need anything else.",
+  "product_requested": "basic_savings_account",
+  "_scenario": "clean_case_expected_accept"
+}

@@ -1,0 +1,19 @@
+{
+  "customer": {
+    "name": "Unknown Applicant",
+    "dob": "MASKED",
+    "document_id": "MASKED",
+    "nationality": "Unspecified",
+    "occupation": "Unspecified"
+  },
+  "documents": [
+    {
+      "type": "passport",
+      "status": "valid",
+      "expiry_date": "2029-01-01"
+    }
+  ],
+  "applicant_notes": "This case is intentionally malformed (missing case_id) to test error handling and graceful degradation.",
+  "product_requested": "basic_savings_account",
+  "_scenario": "malformed_case_missing_case_id_expected_graceful_failure"
+}

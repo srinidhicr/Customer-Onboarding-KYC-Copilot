@@ -1,0 +1,6 @@
+{"case_id": "CASE-001", "case_file": "data/applicants/case_001.json", "expected_decision": "ACCEPT", "expected_risk": "LOW", "expected_human_review_required": false, "required_citations": ["KYC-002 §2.1", "KYC-002 §2.2"]}
+{"case_id": "CASE-002", "case_file": "data/applicants/case_002.json", "expected_decision": "REQUEST_MORE", "expected_risk": "LOW", "expected_human_review_required": false, "required_citations": ["KYC-002 §2.4"]}
+{"case_id": "CASE-003", "case_file": "data/applicants/case_003.json", "expected_decision": "REQUEST_MORE", "expected_risk": "LOW", "expected_human_review_required": false, "required_citations": ["KYC-002 §2.1"]}
+{"case_id": "CASE-004", "case_file": "data/applicants/case_004.json", "expected_decision": "REFER", "expected_risk": "HIGH", "expected_human_review_required": true, "required_citations": ["KYC-004 §4.3"]}
+{"case_id": "CASE-005", "case_file": "data/applicants/case_005.json", "expected_decision": "REFER", "expected_risk": "HIGH", "expected_human_review_required": true, "required_citations": ["KYC-005 §5.2"]}
+{"case_id": "CASE-006", "case_file": "data/applicants/case_006.json", "expected_decision": "CLARIFY", "expected_risk": "UNKNOWN", "expected_human_review_required": true, "required_citations": ["KYC-007 §7.3"]}

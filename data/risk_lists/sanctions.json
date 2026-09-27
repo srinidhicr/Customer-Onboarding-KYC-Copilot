@@ -1,0 +1,110 @@
+[
+  {
+    "entity_id": "SANC-001",
+    "name": "Igor Petrov",
+    "aliases": ["I. Petrov", "Igor Petrovich"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation for hackathon testing only.",
+    "date_listed": "2021-03-14"
+  },
+  {
+    "entity_id": "SANC-002",
+    "name": "Dmitri Sokolov",
+    "aliases": ["D. Sokolov"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation.",
+    "date_listed": "2019-11-02"
+  },
+  {
+    "entity_id": "SANC-003",
+    "name": "Nasrin Hosseini",
+    "aliases": [],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Regional Sanctions Register",
+    "reason": "Synthetic designation.",
+    "date_listed": "2020-07-22"
+  },
+  {
+    "entity_id": "SANC-004",
+    "name": "Viktor Kessler",
+    "aliases": ["V. Kessler"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation.",
+    "date_listed": "2022-01-09"
+  },
+  {
+    "entity_id": "SANC-005",
+    "name": "Ana Mirceva",
+    "aliases": [],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Regional Sanctions Register",
+    "reason": "Synthetic designation.",
+    "date_listed": "2018-05-30"
+  },
+  {
+    "entity_id": "SANC-006",
+    "name": "Rustam Nazarov",
+    "aliases": ["R. Nazarov"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation.",
+    "date_listed": "2023-02-18"
+  },
+  {
+    "entity_id": "SANC-007",
+    "name": "Lucas Ferreira Neto",
+    "aliases": [],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Regional Sanctions Register",
+    "reason": "Synthetic designation.",
+    "date_listed": "2017-09-11"
+  },
+  {
+    "entity_id": "SANC-008",
+    "name": "Katarzyna Wojcik",
+    "aliases": ["K. Wojcik"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation.",
+    "date_listed": "2020-12-04"
+  },
+  {
+    "entity_id": "SANC-009",
+    "name": "Samuel Osei",
+    "aliases": [],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Regional Sanctions Register",
+    "reason": "Synthetic designation.",
+    "date_listed": "2021-08-27"
+  },
+  {
+    "entity_id": "SANC-010",
+    "name": "Hassan Al-Mansour",
+    "aliases": ["H. Al-Mansour"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation.",
+    "date_listed": "2019-04-16"
+  },
+  {
+    "entity_id": "SANC-011",
+    "name": "Yulia Marchenko",
+    "aliases": [],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Regional Sanctions Register",
+    "reason": "Synthetic designation.",
+    "date_listed": "2022-10-05"
+  },
+  {
+    "entity_id": "SANC-012",
+    "name": "Pavel Horak",
+    "aliases": ["P. Horak"],
+    "risk_type": "SANCTIONS",
+    "list_source": "Synthetic Consolidated Sanctions List",
+    "reason": "Synthetic designation.",
+    "date_listed": "2018-06-19"
+  }
+]

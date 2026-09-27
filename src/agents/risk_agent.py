@@ -1,58 +1,73 @@
-"""Risk Screening Agent (M1 baseline)."""
+"""Risk Screening Agent (M2 with real MCP risk list screening)."""
 
+import time
 from typing import Any, Dict, List
 from src.state import OnboardingState, RiskScreeningResult
+from src.tools.mcp_client import mcp_screen_risk_lists
+from src.tools.tool_logging import log_tool_call
 
-
-# Synthetic known watchlists for baseline M1 screening
-SYNTHETIC_PEP_ENTITIES = ["Alexei Rostova", "Maria Santos-Governor", "Prince Al-Mansoor"]
-SYNTHETIC_SANCTIONS_ENTITIES = ["Viktor Bout-Synthetic", "Global Trading Alpha Corp", "Dmitri Volkov-Synthetic"]
-HIGH_RISK_JURISDICTIONS = ["XYZ-HighRiskLand", "SanctionedTerritory"]
+HIGH_RISK_JURISDICTIONS = ["XYZ-HighRiskLand", "SanctionedTerritory", "Freedonia-North"]
 
 
 def run_risk_agent(state: OnboardingState) -> Dict[str, Any]:
     """LangGraph node: Risk Screening Agent.
 
-    Screens applicant identity and jurisdiction against synthetic watchlists,
-    calculates risk rating (LOW/MEDIUM/HIGH), and identifies risk factors.
+    Screens applicant identity and jurisdiction against synthetic PEP and
+    sanctions lists by calling screen_risk_lists through the MCP client adapter.
     """
     applicant_data = state.get("applicant_data", {})
     identity = applicant_data.get("identity", {})
     risk_profile = applicant_data.get("risk_profile", {})
 
-    full_name = identity.get("full_name", "")
-    country = identity.get("country", "")
+    full_name = identity.get("full_name") or identity.get("name", "")
+    country = identity.get("nationality") or identity.get("country", "")
 
-    pep_match = False
-    sanctions_match = False
+    start_t = time.perf_counter()
+    screening_res = mcp_screen_risk_lists(applicant_name=full_name, country=country)
+    latency_ms = (time.perf_counter() - start_t) * 1000
+
+    log_tool_call(
+        agent="risk_agent",
+        node="risk_screening",
+        tool_name="screen_risk_lists",
+        args={"applicant_name": full_name, "country": country},
+        result=screening_res,
+        latency_ms=latency_ms,
+    )
+
+    pep_match = screening_res.get("pep_match", False) or risk_profile.get("is_pep", False)
+    sanctions_match = screening_res.get("sanctions_match", False) or risk_profile.get("is_sanctioned", False)
+
     risk_factors: List[str] = []
     matched_entities: List[Dict[str, Any]] = []
 
-    # 1. Sanctions Check
-    if full_name in SYNTHETIC_SANCTIONS_ENTITIES or risk_profile.get("is_sanctioned", False):
-        sanctions_match = True
-        risk_factors.append("Synthetic Sanctions Watchlist Match")
-        matched_entities.append(
-            {"entity_name": full_name, "list_type": "SANCTIONS", "authority": "SYNTHETIC-OFAC"}
-        )
+    # Process PEP matches
+    for m in screening_res.get("pep_matches", []):
+        matched_entities.append({
+            "entity_name": m.get("matched_name", full_name),
+            "list_type": "PEP",
+            "category": m.get("category", "Politically Exposed Person"),
+        })
+        risk_factors.append(f"Synthetic PEP Match: {m.get('matched_name')} ({m.get('category')})")
 
-    # 2. PEP Check
-    if full_name in SYNTHETIC_PEP_ENTITIES or risk_profile.get("is_pep", False):
-        pep_match = True
-        risk_factors.append("Synthetic PEP (Politically Exposed Person) Match")
-        matched_entities.append(
-            {"entity_name": full_name, "list_type": "PEP", "category": "Foreign PEP"}
-        )
+    # Process Sanctions matches
+    for m in screening_res.get("sanctions_matches", []):
+        matched_entities.append({
+            "entity_name": m.get("matched_name", full_name),
+            "list_type": "SANCTIONS",
+            "authority": m.get("list_source", "SYNTHETIC-SANCTIONS"),
+        })
+        risk_factors.append(f"Synthetic Sanctions Match: {m.get('matched_name')} ({m.get('list_source')})")
 
-    # 3. High-Risk Jurisdiction Check
+    # High-Risk Jurisdiction Check
     if country in HIGH_RISK_JURISDICTIONS or risk_profile.get("high_risk_jurisdiction", False):
         risk_factors.append(f"High-Risk Jurisdiction Origin ({country})")
 
-    # 4. Adverse Media or Custom Risk Flags
+    # Adverse Media Check
     if risk_profile.get("adverse_media", False):
         risk_factors.append("Adverse Media Indicators Detected")
 
-    # Derive Risk Rating
+    # Calculate overall risk rating
     if sanctions_match or pep_match or risk_profile.get("risk_score", 0) >= 80:
         risk_rating = "HIGH"
     elif risk_factors or risk_profile.get("risk_score", 0) >= 40:

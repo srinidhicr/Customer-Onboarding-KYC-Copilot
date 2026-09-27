@@ -12,6 +12,8 @@ from src import __version__
 from src.config import settings
 from src.state import create_initial_state
 from src.graph import build_kyc_graph, create_sqlite_checkpointer
+from src.tools.mcp_client import mcp_get_applicant_case
+from mcp_server.tools import _normalize_applicant_case
 
 app = typer.Typer(
     name="kyc-copilot",
@@ -55,8 +57,8 @@ def show_info():
 
 @app.command(name="run")
 def run_case(
-    case: Path = typer.Option(
-        ...,
+    case: Optional[Path] = typer.Option(
+        None,
         "--case",
         "-c",
         help="Path to synthetic applicant case JSON file.",
@@ -65,6 +67,12 @@ def run_case(
         dir_okay=False,
         readable=True,
     ),
+    case_id: Optional[str] = typer.Option(
+        None,
+        "--case-id",
+        "-i",
+        help="Case identifier (e.g. CASE-001) to fetch via MCP get_applicant_case tool.",
+    ),
     db_path: Optional[str] = typer.Option(
         None,
         "--db",
@@ -72,19 +80,30 @@ def run_case(
     ),
 ):
     """Process a synthetic KYC applicant case through the multi-agent graph."""
-    with open(case, "r", encoding="utf-8") as f:
-        case_data: Dict[str, Any] = json.load(f)
+    if case_id:
+        # Load through MCP client adapter over stdio transport
+        case_data = mcp_get_applicant_case(case_id)
+    elif case:
+        with open(case, "r", encoding="utf-8") as f:
+            raw_data: Dict[str, Any] = json.load(f)
+        if "customer" in raw_data and "applicant_data" not in raw_data:
+            case_data = _normalize_applicant_case(raw_data)
+        else:
+            case_data = raw_data
+    else:
+        console.print("[bold red]Error:[/bold red] Please specify either --case (-c) or --case-id (-i).")
+        raise typer.Exit(code=1)
 
-    case_id = case_data.get("case_id", "UNKNOWN-CASE")
+    cid = case_data.get("case_id", "UNKNOWN-CASE")
     applicant_data = case_data.get("applicant_data", {})
     raw_text = case_data.get("raw_applicant_text", "")
     user_intent = case_data.get("user_intent", "full_onboarding")
 
-    console.print(f"\n[bold blue]=== Processing KYC Case: {case_id} ===[/bold blue]")
+    console.print(f"\n[bold blue]=== Processing KYC Case: {cid} ===[/bold blue]")
 
     # Create initial state
     initial_state = create_initial_state(
-        case_id=case_id,
+        case_id=cid,
         applicant_data=applicant_data,
         raw_applicant_text=raw_text,
         user_intent=user_intent,
@@ -95,14 +114,14 @@ def run_case(
     graph = build_kyc_graph(checkpointer=checkpointer)
 
     # Execute graph with thread config
-    config = {"configurable": {"thread_id": case_id}}
+    config = {"configurable": {"thread_id": cid}}
     final_state = graph.invoke(initial_state, config=config)
 
     # Render structured results
     decision = final_state.get("decision", "UNKNOWN")
     decision_color = "green" if decision == "ACCEPT" else "yellow" if decision == "REQUEST_MORE" else "red"
 
-    table = Table(title=f"KYC Copilot Evaluation Result — {case_id}", show_header=True, header_style="bold magenta")
+    table = Table(title=f"KYC Copilot Evaluation Result — {cid}", show_header=True, header_style="bold magenta")
     table.add_column("Property", style="dim", width=24)
     table.add_column("Value")
 
@@ -126,7 +145,7 @@ def run_case(
         reasons_text = "\n".join(f"• {r}" for r in reasons)
         console.print(Panel(reasons_text, title="Decision Rationale", expand=False))
 
-    console.print(f"[bold green]✓ Checkpointed execution state to SQLite for case {case_id}[/bold green]\n")
+    console.print(f"[bold green]✓ Checkpointed execution state to SQLite for case {cid}[/bold green]\n")
 
 
 if __name__ == "__main__":

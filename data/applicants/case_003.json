@@ -1,0 +1,25 @@
+{
+  "case_id": "CASE-003",
+  "customer": {
+    "name": "Maria Gonzalez",
+    "dob": "1979-11-**",
+    "document_id": "P-****-8813",
+    "nationality": "Liruvia",
+    "occupation": "Restaurant Owner"
+  },
+  "documents": [
+    {
+      "type": "passport",
+      "status": "expired",
+      "expiry_date": "2024-03-01"
+    },
+    {
+      "type": "address_proof",
+      "status": "valid",
+      "issued_date": "2026-07-01"
+    }
+  ],
+  "applicant_notes": "I know my passport is close to expiry, is that going to be a problem?",
+  "product_requested": "business_current_account",
+  "_scenario": "expired_passport_expected_request_more"
+}

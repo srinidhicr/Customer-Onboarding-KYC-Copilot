@@ -1,0 +1,20 @@
+{
+  "case_id": "CASE-002",
+  "customer": {
+    "name": "David Chen",
+    "dob": "1988-02-**",
+    "document_id": "P-****-2290",
+    "nationality": "Kravonia",
+    "occupation": "Marketing Manager"
+  },
+  "documents": [
+    {
+      "type": "passport",
+      "status": "valid",
+      "expiry_date": "2028-01-20"
+    }
+  ],
+  "applicant_notes": "I only have my passport handy right now, will send my utility bill next week.",
+  "product_requested": "basic_savings_account",
+  "_scenario": "missing_address_proof_expected_request_more"
+}

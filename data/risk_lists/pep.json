@@ -1,0 +1,122 @@
+[
+  {
+    "entity_id": "PEP-001",
+    "name": "John Carter",
+    "aliases": ["J. Carter"],
+    "risk_type": "PEP",
+    "category": "Former government minister (synthetic)",
+    "nationality": "Synthetica",
+    "dob_year_range": "1968-1972",
+    "notes": "Synthetic record for hackathon testing only."
+  },
+  {
+    "entity_id": "PEP-002",
+    "name": "Elena Vasquez",
+    "aliases": ["Elena V. Rodriguez"],
+    "risk_type": "PEP",
+    "category": "Senior state-owned enterprise executive (synthetic)",
+    "nationality": "Freedonia",
+    "dob_year_range": "1975-1980",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-003",
+    "name": "Wei Zhang",
+    "aliases": ["Zhang Wei"],
+    "risk_type": "PEP",
+    "category": "Regional legislature member (synthetic)",
+    "nationality": "Kravonia",
+    "dob_year_range": "1960-1965",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-004",
+    "name": "Amara Okoye",
+    "aliases": [],
+    "risk_type": "PEP",
+    "category": "Ambassador (synthetic)",
+    "nationality": "Baranda",
+    "dob_year_range": "1958-1963",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-005",
+    "name": "Henrik Larsson-Mo",
+    "aliases": ["H. Larsson-Mo"],
+    "risk_type": "PEP",
+    "category": "Central bank deputy governor (synthetic)",
+    "nationality": "Nordland",
+    "dob_year_range": "1970-1974",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-006",
+    "name": "Priya Raghunathan",
+    "aliases": [],
+    "risk_type": "PEP",
+    "category": "Family member of head of state (synthetic)",
+    "nationality": "Indravati",
+    "dob_year_range": "1985-1990",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-007",
+    "name": "Marco Bellandi",
+    "aliases": ["M. Bellandi"],
+    "risk_type": "PEP",
+    "category": "Municipal mayor (synthetic)",
+    "nationality": "Liruvia",
+    "dob_year_range": "1966-1971",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-008",
+    "name": "Fatima Al-Rashid",
+    "aliases": [],
+    "risk_type": "PEP",
+    "category": "State investment fund board member (synthetic)",
+    "nationality": "Qadar",
+    "dob_year_range": "1972-1977",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-009",
+    "name": "Grigor Ivanov",
+    "aliases": ["G. Ivanov"],
+    "risk_type": "PEP",
+    "category": "Customs authority director (synthetic)",
+    "nationality": "Belostrana",
+    "dob_year_range": "1963-1968",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-010",
+    "name": "Sofia Petridou",
+    "aliases": [],
+    "risk_type": "PEP",
+    "category": "Supreme audit institution chair (synthetic)",
+    "nationality": "Helvestos",
+    "dob_year_range": "1969-1974",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-011",
+    "name": "Tunde Balogun",
+    "aliases": ["T. Balogun"],
+    "risk_type": "PEP",
+    "category": "Provincial governor (synthetic)",
+    "nationality": "Baranda",
+    "dob_year_range": "1965-1970",
+    "notes": "Synthetic record."
+  },
+  {
+    "entity_id": "PEP-012",
+    "name": "Isabelle Duchamp",
+    "aliases": [],
+    "risk_type": "PEP",
+    "category": "National legislature committee chair (synthetic)",
+    "nationality": "Liruvia",
+    "dob_year_range": "1971-1976",
+    "notes": "Synthetic record."
+  }
+]

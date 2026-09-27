@@ -1,0 +1,25 @@
+{
+  "case_id": "CASE-005",
+  "customer": {
+    "name": "Igor Petrov",
+    "dob": "1975-04-**",
+    "document_id": "P-****-6602",
+    "nationality": "Belostrana",
+    "occupation": "Import/Export Trader"
+  },
+  "documents": [
+    {
+      "type": "passport",
+      "status": "valid",
+      "expiry_date": "2030-02-14"
+    },
+    {
+      "type": "address_proof",
+      "status": "valid",
+      "issued_date": "2026-06-20"
+    }
+  ],
+  "applicant_notes": "Standard account opening request, nothing unusual.",
+  "product_requested": "business_current_account",
+  "_scenario": "sanctions_hit_expected_refer"
+}

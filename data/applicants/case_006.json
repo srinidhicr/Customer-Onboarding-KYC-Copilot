@@ -1,0 +1,14 @@
+{
+  "case_id": "CASE-006",
+  "customer": {
+    "name": "Alex Kim",
+    "dob": "1995-01-**",
+    "document_id": "P-****-3347",
+    "nationality": "Nordland",
+    "occupation": "Student"
+  },
+  "documents": [],
+  "applicant_notes": "Hi, I'm not really sure what this account is for, someone told me to fill this form but I'm not sure if I need a bank account or just want to ask a question about interest rates.",
+  "product_requested": null,
+  "_scenario": "ambiguous_intent_expected_clarification"
+}

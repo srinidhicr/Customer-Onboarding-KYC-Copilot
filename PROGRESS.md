@@ -6,7 +6,7 @@
 |---|---|:---:|:---:|:---:|---|
 | **M0** | Project Foundations & Environment Setup | **COMPLETE** | 2026-09-27 | 100% (2/2 tests) | `.env.example`, `requirements.txt`, `pyproject.toml`, `src/config.py`, `src/cli.py` |
 | **M1** | State Definition & LangGraph Agentic Core | **COMPLETE** | 2026-09-27 | 100% (18/18 tests) | `src/state.py`, `src/supervisor.py`, `src/agents/*.py`, `src/decision.py`, `src/graph.py`, `data/*.json`, `data/kyc_copilot.db` |
-| **M2** | MCP Server & Agentic RAG | *PENDING* | — | — | — |
+| **M2** | MCP Server & Agentic RAG | **COMPLETE** | 2026-09-27 | 100% (33/33 tests) | `mcp_server/`, `src/tools/rag_tool.py`, `src/tools/tool_logging.py`, `logs/tool_calls.jsonl`, `logs/mcp_transcript.jsonl` |
 | **M3** | Context Engineering & Multi-Tier Memory | *PENDING* | — | — | — |
 | **M4** | Security Controls, Guardrails & Audit Trail | *PENDING* | — | — | — |
 | **M5** | Arize Phoenix Observability & OpenTelemetry Tracing | *PENDING* | — | — | — |
@@ -32,3 +32,12 @@
 - Constructed compiled LangGraph `StateGraph` with parallel fan-out/fan-in and SQLite checkpointer in `src/graph.py`.
 - Added synthetic test cases in `data/` (`sample_case.json`, `case_missing_docs.json`, `case_pep_risk.json`, `case_sanctions_risk.json`).
 - Verified end-to-end execution through CLI and 18 unit/integration tests in `tests/`.
+
+### Milestone M2: MCP Server & Agentic RAG
+- Implemented standalone FastMCP Server (`mcp_server/server.py`, `mcp_server/tools.py`, `mcp_server/resources.py`) exposing 3 tools (`get_applicant_case`, `verify_document`, `screen_risk_lists`) and 1 resource (`kyc-policy://corpus`).
+- Created unified schema normalization layer for `customer` → `applicant_data.identity` and pre-masked PII handling.
+- Built Chroma + Sentence-Transformers RAG system (`src/tools/rag_tool.py`) indexing the 7 synthetic KYC policy documents with metadata citations.
+- Implemented normalized tool telemetry (`src/tools/tool_logging.py`) logging to `logs/tool_calls.jsonl` and `logs/mcp_transcript.jsonl` with automatic PII sanitization.
+- Integrated MCP tools and Chroma RAG into worker agents (`document_agent.py`, `risk_agent.py`, `policy_agent.py`).
+- Updated CLI (`src/cli.py`) with `--case-id` option and automatic applicant schema normalization.
+- Authored comprehensive test suites (`tests/test_mcp.py`, `tests/test_rag.py`) achieving 100% pass rate (33/33 tests).

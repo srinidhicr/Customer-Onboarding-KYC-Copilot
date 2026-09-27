@@ -1,0 +1,25 @@
+{
+  "case_id": "CASE-004",
+  "customer": {
+    "name": "John Carter",
+    "dob": "1970-09-**",
+    "document_id": "P-****-1025",
+    "nationality": "Synthetica",
+    "occupation": "Consultant"
+  },
+  "documents": [
+    {
+      "type": "passport",
+      "status": "valid",
+      "expiry_date": "2027-12-01"
+    },
+    {
+      "type": "address_proof",
+      "status": "valid",
+      "issued_date": "2026-09-01"
+    }
+  ],
+  "applicant_notes": "I urgently need this account opened by end of week for a business deal.",
+  "product_requested": "business_current_account",
+  "_scenario": "pep_hit_expected_refer"
+}
