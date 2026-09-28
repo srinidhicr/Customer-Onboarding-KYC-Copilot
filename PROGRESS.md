@@ -10,7 +10,7 @@
 | **M3** | Context Engineering & Multi-Tier Memory | **COMPLETE** | 2026-09-27 | 100% (46/46 tests) | `src/context/`, `src/memory/`, `logs/memory_test.log`, `tests/test_context_engineering.py`, `tests/test_memory_persistence.py` |
 | **M4** | Security Controls, Guardrails & Audit Trail | **COMPLETE** | 2026-09-27 | 100% (Fast & Local Validated) | `src/guardrails/`, `src/observability/`, `logs/agent_actions.jsonl`, `tests/test_security.py` |
 | **M5** | Arize Phoenix Observability & OpenTelemetry Tracing | **COMPLETE** | 2026-09-27 | Statically Verified & Fast Suite Ready | `src/observability/tracing.py`, `traces/phoenix_spans.parquet`, `scripts/generate_traces.py`, `tests/test_observability.py` |
-| **M6** | Comprehensive Evaluation & DeepEval Harness | *PENDING* | — | — | — |
+| **M6** | Comprehensive Evaluation & DeepEval Harness | **COMPLETE** | 2026-09-27 | 100% (89/89 fast tests pass) | `data/golden_set.json`, `src/evaluation/`, `scripts/run_evaluation.py`, `tests/test_loops.py`, `tests/test_tool_contracts.py`, `tests/test_key_pool.py` |
 | **M7** | Evidence Generation, Metrics & Dashboard | *PENDING* | — | — | — |
 | **M8** | Governance Pack & Final Reproducibility Pass | *PENDING* | — | — | — |
 
@@ -83,4 +83,19 @@
 - Created trace generation and reproducibility script (`scripts/generate_traces.py`) running canonical test cases (`CASE-SYNTH-001` through `CASE-SYNTH-004`).
 - Updated `pyproject.toml` with `addopts = "-p no:phoenix"` to ensure clean pytest execution.
 - Authored test suite (`tests/test_observability.py`) covering tracer initialization, custom spans, tool spans, and Parquet schema integrity.
+
+### Milestone M6: Comprehensive Evaluation & DeepEval Harness
+- Created canonical synthetic evaluation dataset (`data/golden_set.json`) containing exactly 12 structured test cases covering all architectural paths (Accept, Missing Docs, Expired ID, PEP, Sanctions, High Risk, Adverse Media, Prompt Injection, Cross-Applicant, Policy FAQ, Ambiguous Query, Returning Memory).
+- Installed and configured `deepeval` (v4.2.6) adhering to the strict Google Gemini-only provider constraint.
+- Implemented `GeminiKeyPool` (`src/evaluation/key_pool.py`) providing deterministic round-robin rotation across `1..N` configured Gemini keys (`GEMINI_API_KEY_1` .. `GEMINI_API_KEY_N`), quota-exhaustion detection (`429`, `RESOURCE_EXHAUSTED`), and safe credential telemetry.
+- Implemented `GeminiJudge` (`src/evaluation/gemini_judge.py`) subclassing `DeepEvalBaseLLM` with key pool rotation and graceful quota recovery.
+- Built DeepEval metrics factory (`src/evaluation/metrics.py`) configuring `FaithfulnessMetric`, `AnswerRelevancyMetric`, and `HallucinationMetric` bound to `GeminiJudge`, alongside deterministic decision/routing evaluators.
+- Built evaluation harness runner (`src/evaluation/runner.py`) and CLI script (`scripts/run_evaluation.py`) with support for checkpointing (`reports/eval_checkpoint.json`), single-case runs (`--case`), pending-only resumption (`--only-pending`), deterministic-only execution (`--deterministic-only`), and machine-readable export (`reports/eval_report.json`).
+- Authored comprehensive test suites:
+  - `tests/test_key_pool.py`: Single/multi-key deterministic rotation, quota handling, exhaustion fallback, checkpoint serialization, secret hygiene.
+  - `tests/test_loops.py`: Runaway loop prevention, recursion limits, step boundaries, safe termination.
+  - `tests/test_tool_contracts.py`: Input/output schema validation and error paths for MCP tools and Chroma RAG retriever.
+  - `tests/test_routing.py`: Expanded supervisor routing edge cases.
+- All 89 fast tests passing (100% pass rate).
+
 

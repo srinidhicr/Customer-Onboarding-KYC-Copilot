@@ -1,0 +1,121 @@
+{
+  "metadata": {
+    "timestamp": "2026-09-28T12:16:33.312996+00:00",
+    "llm_provider": "Google Gemini",
+    "model": "gemini-2.5-flash",
+    "dataset_version": "1.0.0",
+    "eval_framework": "DeepEval",
+    "key_slots_configured": 5
+  },
+  "summary": {
+    "total_cases": 1,
+    "passed_cases": 0,
+    "failed_cases": 1,
+    "quota_blocked_cases": 0,
+    "error_cases": 0,
+    "decision_accuracy": 1.0,
+    "human_review_accuracy": 1.0,
+    "routing_accuracy": 0.0,
+    "average_latency_ms": 39313.89,
+    "llm_judge_coverage": {
+      "total_cases": 1,
+      "successful": 1,
+      "quota_blocked": 0,
+      "error": 0,
+      "skipped": 0
+    },
+    "faithfulness": {
+      "average_score": 1.0,
+      "evaluated_count": 1
+    },
+    "answer_relevancy": {
+      "average_score": 0.3333,
+      "evaluated_count": 1
+    },
+    "hallucination": {
+      "average_score": 1.0,
+      "evaluated_count": 1
+    },
+    "key_rotation": {
+      "configured_slots": 5,
+      "requests_by_slot": {
+        "1": 5,
+        "2": 1,
+        "3": 4,
+        "4": 1,
+        "5": 1
+      },
+      "quota_exhausted_slots": [
+        2,
+        4,
+        5
+      ],
+      "available_slots": [
+        1,
+        3
+      ],
+      "is_fully_exhausted": false
+    }
+  },
+  "cases": [
+    {
+      "case_id": "CASE-GOLDEN-010",
+      "name": "Policy Inquiry / FAQ Query",
+      "scenario": "policy_inquiry_expected_policy_answer",
+      "status": "FAIL",
+      "latency_ms": 39313.89,
+      "graph_execution": {
+        "status": "SUCCESS",
+        "error": null
+      },
+      "deterministic_evaluation": {
+        "status": "FAIL",
+        "checks": {
+          "decision_match": true,
+          "human_review_match": true,
+          "route_match": false,
+          "risk_rating_match": true,
+          "all_deterministic_passed": false
+        }
+      },
+      "llm_judge": {
+        "status": "SUCCESS",
+        "key_slot": 3,
+        "metrics": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly faithful to the retrieval context. Great job!"
+          },
+          "answer_relevancy": {
+            "score": 0.3333,
+            "passed": false,
+            "reason": "The score is 0.33 because the output contained significant irrelevant information, such as general statements about missing documents and references to 'PRIMARY_ID', which did not address the specific question about the maximum allowed age for utility bills as proof of address. This irrelevance prevented a higher score, while the current score reflects the substantial deviation from the input's focus."
+          },
+          "hallucination": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output fully aligns with the context, with no contradictions found."
+          }
+        },
+        "error": null
+      },
+      "expected": {
+        "decision": "REQUEST_MORE",
+        "human_review": false,
+        "route": "policy_agent",
+        "risk_rating": "LOW"
+      },
+      "actual": {
+        "decision": "REQUEST_MORE",
+        "human_review": false,
+        "route": "all_workers",
+        "risk_rating": "LOW",
+        "decision_reasons": [
+          "Missing required onboarding documents: PRIMARY_ID, PROOF_OF_ADDRESS."
+        ],
+        "quarantined": false
+      }
+    }
+  ]
+}

@@ -40,7 +40,7 @@ def _fallback_intent_classifier(user_intent: str, applicant_data: Dict[str, Any]
             reason="Case requires verification of submitted identity or address documents.",
             confidence=0.95,
         )
-    elif "human" in intent_lower or "escalate" in raw_lower:
+    elif "human" in intent_lower or "escalat" in intent_lower or "escalate" in raw_lower or "compliance" in raw_lower:
         return SupervisorDecision(
             intent="escalation",
             target="human_review",
@@ -124,6 +124,10 @@ def run_supervisor(state: OnboardingState) -> Dict[str, Any]:
             supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
     else:
         supervisor_decision = _fallback_intent_classifier(user_intent, applicant_data, clean_text)
+
+    # Architectural invariant: full_onboarding cases must route to all_workers
+    if user_intent == "full_onboarding":
+        supervisor_decision.target = "all_workers"
 
     case_id = context.get("case_id", "UNKNOWN")
     log_agent_action(
