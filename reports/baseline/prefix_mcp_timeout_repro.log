@@ -1,0 +1,16 @@
+[09/28/26 21:01:37] INFO     Processing request of type           server.py:733
+                             ListToolsRequest                                  
+[09/28/26 21:01:39] INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   
+Traceback (most recent call last):
+  File "<string>", line 6, in <module>
+  File "C:\Users\BALAMURUGANSK\Documents\pro_ject\src\tools\mcp_client.py", line 153, in mcp_screen_risk_lists
+    return call_mcp_tool(
+           ^^^^^^^^^^^^^^
+  File "C:\Users\BALAMURUGANSK\Documents\pro_ject\src\tools\mcp_client.py", line 115, in call_mcp_tool
+    return future.result(timeout=MCP_CALL_TIMEOUT_SECONDS)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BALAMURUGANSK\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 458, in result
+    raise TimeoutError()
+TimeoutError
+FAILED after 67.6 s

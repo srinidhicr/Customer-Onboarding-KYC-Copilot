@@ -61,8 +61,11 @@ def evaluate_deterministic_criteria(
     act_route = str(routing_info.get("target", "")).strip()
     route_match = (exp_route == act_route) if exp_route else True
 
-    exp_risk = str(expected.get("expected_risk_rating", "")).upper().strip()
-    act_risk = str(actual.get("risk_rating", "")).upper().strip()
+    # A route that bypasses the Risk Screening Agent produces no rating at all;
+    # the dataset asserts NOT_SCREENED for those cases rather than silently skipping.
+    exp_risk = str(expected.get("expected_risk_rating") or "").upper().strip()
+    raw_act_risk = actual.get("risk_rating")
+    act_risk = "NOT_SCREENED" if raw_act_risk in (None, "") else str(raw_act_risk).upper().strip()
     risk_match = (exp_risk == act_risk) if exp_risk else True
 
     all_passed = decision_match and review_match and route_match and risk_match

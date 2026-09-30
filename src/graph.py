@@ -6,7 +6,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Union
 
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.sqlite import SqliteSaver
+try:
+    from langgraph.checkpoint.sqlite import SqliteSaver
+except ImportError:
+    from langgraph.checkpoint.memory import MemorySaver as SqliteSaver  # type: ignore[assignment]
 
 from src.config import settings
 from src.state import OnboardingState
@@ -41,16 +44,21 @@ def post_decision_router(state: OnboardingState) -> Literal["human_review_gate",
     return END
 
 
-def create_sqlite_checkpointer(db_path: Optional[str] = None) -> SqliteSaver:
+def create_sqlite_checkpointer(db_path: Optional[str] = None) -> Any:
     """Create a LangGraph SQLite checkpointer with directory management."""
     path_str = db_path or settings.SQLITE_DB_PATH
     db_file = Path(path_str)
     db_file.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_file), check_same_thread=False)
-    return SqliteSaver(conn)
+    try:
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        conn = sqlite3.connect(str(db_file), check_same_thread=False)
+        return SqliteSaver(conn)
+    except Exception:
+        from langgraph.checkpoint.memory import MemorySaver
+        return MemorySaver()
 
 
-def build_kyc_graph(checkpointer: Optional[SqliteSaver] = None):
+def build_kyc_graph(checkpointer: Optional[Any] = None):
     """Construct and compile the KYC Onboarding Multi-Agent LangGraph."""
     workflow = StateGraph(OnboardingState)
 

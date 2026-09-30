@@ -15,16 +15,28 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
+try:
+    import pandas as pd
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    _HAS_PARQUET = True
+except (ImportError, Exception):
+    pd = None
+    pa = None
+    pq = None
+    _HAS_PARQUET = False
+
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider, ReadableSpan
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import Status, StatusCode, SpanKind
-
-from openinference.instrumentation.langchain import LangChainInstrumentor
+try:
+    from openinference.instrumentation.langchain import LangChainInstrumentor
+    _HAS_OPENINFERENCE = True
+except ImportError:
+    LangChainInstrumentor = None
+    _HAS_OPENINFERENCE = False
 
 from src.config import settings
 from src.guardrails.pii import sanitize_for_log
@@ -69,12 +81,13 @@ def init_tracing(force_reinit: bool = False) -> Tuple[TracerProvider, InMemorySp
 
     # Auto-instrument LangChain & LangGraph with OpenInference
     if not _INSTRUMENTED:
-        try:
-            LangChainInstrumentor().instrument(tracer_provider=_TRACER_PROVIDER)
-            _INSTRUMENTED = True
-            logger.info("OpenInference LangChain auto-instrumentation enabled.")
-        except Exception as e:
-            logger.warning(f"OpenInference auto-instrumentation warning: {e}")
+        if _HAS_OPENINFERENCE and LangChainInstrumentor is not None:
+            try:
+                LangChainInstrumentor().instrument(tracer_provider=_TRACER_PROVIDER)
+                _INSTRUMENTED = True
+                logger.info("OpenInference LangChain auto-instrumentation enabled.")
+            except Exception as e:
+                logger.warning(f"OpenInference auto-instrumentation warning: {e}")
 
     settings.TRACES_DIR.mkdir(parents=True, exist_ok=True)
     return _TRACER_PROVIDER, _IN_MEMORY_EXPORTER
@@ -182,6 +195,12 @@ def export_trace_spans_to_parquet(
             "attributes": json.dumps(sanitized_attributes),
             "events_count": len(span.events) if span.events else 0,
         })
+
+    if not _HAS_PARQUET:
+        logger.warning("pandas / pyarrow not installed; skipping parquet export.")
+        if clear_after:
+            clear_captured_spans()
+        return records
 
     df = pd.DataFrame(records)
 

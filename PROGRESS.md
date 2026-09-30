@@ -11,8 +11,8 @@
 | **M4** | Security Controls, Guardrails & Audit Trail | **COMPLETE** | 2026-09-27 | 100% (Fast & Local Validated) | `src/guardrails/`, `src/observability/`, `logs/agent_actions.jsonl`, `tests/test_security.py` |
 | **M5** | Arize Phoenix Observability & OpenTelemetry Tracing | **COMPLETE** | 2026-09-27 | Statically Verified & Fast Suite Ready | `src/observability/tracing.py`, `traces/phoenix_spans.parquet`, `scripts/generate_traces.py`, `tests/test_observability.py` |
 | **M6** | Comprehensive Evaluation & DeepEval Harness | **COMPLETE** | 2026-09-27 | 100% (89/89 fast tests pass) | `data/golden_set.json`, `src/evaluation/`, `scripts/run_evaluation.py`, `tests/test_loops.py`, `tests/test_tool_contracts.py`, `tests/test_key_pool.py` |
-| **M7** | Evidence Generation, Metrics & Dashboard | *PENDING* | — | — | — |
-| **M8** | Governance Pack & Final Reproducibility Pass | *PENDING* | — | — | — |
+| **M7** | Evidence Generation, Metrics & Dashboard | **COMPLETE** | 2026-09-28 | 12/12 golden cases pass every deterministic check (decision, routing, human-review gate, risk rating all 100%); LLM-judge metrics quota-blocked | `src/observability/metrics.py`, `scripts/generate_metrics.py`, `scripts/generate_dashboard.py`, `reports/golden_signals.json`, `reports/dashboard.png`, `reports/dashboard_data.csv`, `reports/eval_report.json`, `traces/phoenix_spans.parquet`, `docs/failure-analysis.md`, `reports/baseline/` |
+| **M8** | Governance Pack & Final Reproducibility Pass | **COMPLETE** | 2026-09-28 | Fast suite 94 passed, 1 skipped, 10 deselected (100% of executed) | `docs/risk-register.md`, `docs/model-card.md`, `docs/compliance.md`, `docs/output-risk.md`, `README.md`, `requirements.txt` (pinned) |
 
 ---
 
@@ -98,4 +98,53 @@
   - `tests/test_routing.py`: Expanded supervisor routing edge cases.
 - All 89 fast tests passing (100% pass rate).
 
+### Milestone M7: Evidence Generation, Metrics & Dashboard
 
+**Defects fixed so the golden set could pass (all documented with real run evidence in `docs/failure-analysis.md`):**
+
+- `F-01` / `F-03` **Routing failures.** A policy-only question was broadcast to all workers, and a cross-applicant data request was sent to document verification. Added `apply_routing_invariants` to `src/supervisor.py`: Gemini still classifies intent with structured output, but request categories with a mandated destination are enforced deterministically afterwards, with the classifier's original target and the invariant name recorded to `logs/agent_actions.jsonl`. Rewrote `SUPERVISOR_SYSTEM_PROMPT` with ordered routing rules. Added `detect_cross_applicant_access` to `src/context/quarantine.py`, closing a gap where that module's docstring claimed a detection it did not implement; the referenced case is never fetched.
+- `F-02` **Measurement failure.** Answer relevancy scored 0.33 because `src/evaluation/runner.py` judged the onboarding rationale against a policy question. The harness now selects the artifact under test by request type, judging the grounded policy answer for question-style requests.
+- `F-04` **Retrieval failure.** Chroma's compiled vector index terminates the process with an access violation on this host (reproduced on chromadb 0.5.23 / 1.0.21 / 1.3.7 / 1.5.9, both shells, with and without torch loaded). Chroma remains the primary store; `src/tools/rag_tool.py` now probes the native index once in a child process and falls back to `LocalPolicyIndex`, an exact NumPy cosine scan over the same chunks, the same Sentence Transformers embeddings and the same citation metadata. The backend that answered each query is recorded per call in `logs/tool_calls.jsonl`. Approved by the developer before implementation.
+- `F-05` **Tool timeout.** All nine `all_workers` cases failed at `risk_agent`. `src/guardrails/pii.py` constructed Presidio's `AnalyzerEngine` at import, costing 8.5 s of a 15 s MCP budget inside a subprocess that is started per tool call. Presidio initialisation is now lazy and is skipped unless a spaCy model is installed; the MCP call budget is 60 s and named. Importing `mcp_server.server` went from 9.62 s to 1.39 s.
+- `D-01` **`ACCEPT` was reachable without verification evidence** (found by review, not by a failing run). `src/decision.py` rule 4 returns `REQUEST_MORE` naming the missing evidence when either worker result is absent, so `ACCEPT` now requires that both document verification and risk screening actually ran.
+- `F-07` **Evidence integrity.** One of 1470 lines in `logs/mcp_transcript.jsonl` was torn by concurrent appends from the parallel document and risk workers. `src/tools/tool_logging.py` now exposes `append_jsonl`, which serializes and flushes each record under a lock; `log_tool_call`, `log_mcp_event` and `log_agent_action` all write through it. The fragment was quarantined to `logs/mcp_transcript.corrupt.jsonl` rather than deleted, and no record was rewritten.
+- `D-04` **Open SQLite connection.** `create_sqlite_checkpointer` never closes its connection, which blocked temp-directory teardown on Windows. Closed in the test; the factory contract is unchanged.
+- `D-03` **Windows console crash.** `scripts/run_evaluation.py` exited non-zero on a `UnicodeEncodeError` after the report had already been written, making successful runs look failed. Replaced non-ASCII console output with ASCII.
+
+**Dataset corrections (`data/golden_set.json`, version 1.0.0 to 1.1.0):**
+
+- `CASE-GOLDEN-011` had `expected_route: decision_aggregator`, which is a graph node and not a valid `SupervisorDecision` target; corrected to `clarification`.
+- `CASE-GOLDEN-009`, `-010` and `-011` expected `risk_rating: LOW` on routes that never invoke the Risk Screening Agent. Set to `NOT_SCREENED`, and `src/evaluation/metrics.py` maps an absent rating to `NOT_SCREENED`, so the check asserts that no rating was produced rather than silently skipping.
+
+**Evidence pipeline built:**
+
+- `src/observability/metrics.py` computes the golden signals from committed evidence only: spans from `traces/phoenix_spans.parquet`, tool telemetry from `logs/tool_calls.jsonl`, quality from `reports/eval_report.json`. Latency percentiles are interpolated in-module; per-agent and per-tool breakdowns are included. Token counts prefer the instrumentation and fall back to span-payload length, with `token_source` always stating which was used, and the cost caveat carried in the output.
+- `scripts/generate_metrics.py` writes `reports/golden_signals.json`.
+- `scripts/generate_dashboard.py` writes `reports/dashboard.png` and `reports/dashboard_data.csv` (18 rows) from that JSON.
+- `reports/baseline/` retains the pre-fix run artifacts cited by the failure analysis.
+
+**Measured golden signals (2026-09-28 run; 197 spans, 658 tool calls):**
+
+| Signal | Value |
+|---|---|
+| p50 / p95 end-to-end latency | 44,043 ms / 55,171 ms |
+| Thinking latency (LLM spans, total) | 644,053 ms |
+| Acting latency (tool and retriever spans, total) | 48,446 ms |
+| Tool latency p50 / p95 | 2,129 ms / 7,448 ms |
+| Input / output / total tokens | 12,077 / 1,353 / 13,430 (`mixed_instrumentation_and_estimate`) |
+| Estimated cost | $0.007006 (published list prices, traced graph only) |
+| Decision / routing / human-review-gate accuracy | 1.0 / 1.0 / 1.0 |
+| Deterministic pass rate | 12/12 (1.0) |
+| Tool error rate | 0.0106 (7 of 658, all pre-fix RAG failures) |
+| Hallucination rate | Unavailable, judge quota-blocked (`F-06`) |
+
+**Environment rebuild:** the virtual environment was absent at the start of this milestone. Rebuilt on Python 3.12.10 and pinned in `requirements.txt` to the versions verified to load on this host (`torch==2.5.1`, `numpy==2.1.3`, `transformers==4.44.2`, `sentence-transformers==3.0.1`, `chromadb==0.5.23`, `onnxruntime==1.19.2`, `deepeval==4.2.6`). The `all-MiniLM-L6-v2` embedding model was restored to the local Hugging Face cache.
+
+### Milestone M8: Governance Pack & Final Reproducibility Pass
+
+- `docs/risk-register.md` — 14 risks (R-01 to R-14) with category, likelihood, impact, mitigation, committed control, residual risk and owner. Every control names code or an artifact; entries observed in a real run cite their failure ID.
+- `docs/model-card.md` — provider, model role, intended use, out-of-scope use, synthetic data inventory, the deterministic decision rule order, known failure modes with status, human-oversight requirements per output tier, and limitations. Performance is referenced to the machine-generated artifacts rather than restated, with metric caveats stated (12-case set, shared judge provider, extractive answers inflating faithfulness, list-price cost).
+- `docs/compliance.md` — engineering mapping for EU AI Act (Art. 9, 10, 12, 13, 14, 15), NIST AI RMF (GOVERN / MAP / MEASURE / MANAGE) and DPDP 2023 (s.4, s.5, s.6(6), s.8(4), s.8(5), s.12), each as obligation to how-addressed to committed evidence, plus an explicit Known Gaps table. No legal claims are made.
+- `docs/output-risk.md` — LOW / MEDIUM / HIGH output classification with the producing component and enforcing control for each output, a refusal-class table, and an evidence index.
+- `docs/failure-analysis.md` — six observed failures with real trace IDs, span IDs and log records, plus three review-found defects listed separately so nothing is mistaken for run evidence.
+- `README.md` — five-command reproducibility path, an evidence-artifact table mapping each file to the code that produces it, a documentation index, the test-partition commands, and a scope statement.

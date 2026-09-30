@@ -9,8 +9,18 @@ And 1 MCP resource:
 """
 
 import json
+import logging
+import os
+import warnings
 from typing import Any, Dict, Optional
 from mcp.server.fastmcp import FastMCP
+
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+warnings.filterwarnings("ignore")
+logging.getLogger("mcp").setLevel(logging.WARNING)
+
+# Initialize FastMCP Server
+mcp = FastMCP("KYC Copilot MCP Server", log_level="WARNING")
 from mcp_server.tools import (
     get_applicant_case as _get_applicant_case,
     verify_document as _verify_document,

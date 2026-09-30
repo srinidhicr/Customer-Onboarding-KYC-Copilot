@@ -9,6 +9,7 @@ Security invariant:
 """
 
 import json
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,21 @@ from src.guardrails.pii import sanitize_for_log
 
 # Backward compatibility alias for tests
 _sanitize_dict = sanitize_for_log
+
+
+# Document and risk verification run concurrently in the LangGraph fan-out, so
+# both worker threads append to these logs. Without serialization a line can be
+# interleaved mid-write and the JSONL evidence file stops parsing.
+_WRITE_LOCK = threading.Lock()
+
+
+def append_jsonl(path: Path, record: Dict[str, Any]) -> None:
+    """Append one JSON record as a single atomic line."""
+    line = json.dumps(record) + chr(10)
+    with _WRITE_LOCK:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line)
+            f.flush()
 
 
 def _ensure_logs_dir() -> None:
@@ -53,8 +69,7 @@ def log_tool_call(
     if error_msg:
         entry["error"] = error_msg
 
-    with open(TOOL_LOGS_FILE, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+    append_jsonl(TOOL_LOGS_FILE, entry)
 
     return entry
 
@@ -73,7 +88,6 @@ def log_mcp_event(
         "payload": sanitize_for_log(payload),
     }
 
-    with open(MCP_TRANSCRIPT_FILE, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+    append_jsonl(MCP_TRANSCRIPT_FILE, entry)
 
     return entry

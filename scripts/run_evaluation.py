@@ -174,12 +174,12 @@ def main():
         f"[bold]Avg Answer Relevancy Score:[/bold] {rel_avg if rel_avg is not None else 'N/A'}\n"
         f"[bold]Avg Hallucination Score:[/bold] {halluc_avg if halluc_avg is not None else 'N/A'}\n\n"
         f"[bold]Key Pool Telemetry:[/bold]\n"
-        f"  • Requests by Slot: {reqs_str}\n"
-        f"  • Quota-Exhausted Slots: {exhausted_str}"
+        f"  - Requests by Slot: {reqs_str}\n"
+        f"  - Quota-Exhausted Slots: {exhausted_str}"
     )
     console.print("\n", Panel(summary_text, title="[bold green]Evaluation Summary & Telemetry[/bold green]", expand=False))
-    console.print(f"\n[bold green]✓ Report generated at:[/bold green] {args.report}")
-    console.print(f"[bold green]✓ Checkpoint saved at:[/bold green] {args.checkpoint}\n")
+    console.print(f"\n[bold green]Report generated at:[/bold green] {args.report}")
+    console.print(f"[bold green]Checkpoint saved at:[/bold green] {args.checkpoint}\n")
 
 
 if __name__ == "__main__":

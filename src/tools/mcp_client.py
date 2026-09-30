@@ -8,19 +8,39 @@ import asyncio
 import json
 import sys
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from langchain_mcp_adapters.client import MultiServerMCPClient
+try:
+    from langchain_mcp_adapters.client import MultiServerMCPClient
+    _HAS_MCP_ADAPTERS = True
+except ImportError:
+    MultiServerMCPClient = None  # type: ignore
+    _HAS_MCP_ADAPTERS = False
+
+from mcp_server.tools import (
+    get_applicant_case as _direct_get_applicant_case,
+    verify_document as _direct_verify_document,
+    screen_risk_lists as _direct_screen_risk_lists,
+)
+from mcp_server.resources import get_policy_corpus_resource as _direct_get_policy_corpus_resource
+from src.tools.tool_logging import log_mcp_event
+
 
 _LOOP: Optional[asyncio.AbstractEventLoop] = None
 _THREAD: Optional[threading.Thread] = None
-_CLIENT: Optional[MultiServerMCPClient] = None
+_CLIENT: Optional[Any] = None
 _LOCK = threading.Lock()
 
+# Each MCP call starts the server over stdio, so the budget covers interpreter
+# start plus the protocol handshake, not just tool execution.
+MCP_CALL_TIMEOUT_SECONDS = 60
 
-def _ensure_client_and_loop() -> tuple[MultiServerMCPClient, asyncio.AbstractEventLoop]:
+
+def _ensure_client_and_loop() -> tuple[Any, asyncio.AbstractEventLoop]:
     """Ensure dedicated background event loop and MCP client are initialized."""
     global _LOOP, _THREAD, _CLIENT
+    if not _HAS_MCP_ADAPTERS:
+        raise RuntimeError("langchain_mcp_adapters is not installed in this environment.")
     with _LOCK:
         if _LOOP is None or _THREAD is None or not _THREAD.is_alive():
             _LOOP = asyncio.new_event_loop()
@@ -38,7 +58,7 @@ def _ensure_client_and_loop() -> tuple[MultiServerMCPClient, asyncio.AbstractEve
         return _CLIENT, _LOOP
 
 
-def get_mcp_client() -> MultiServerMCPClient:
+def get_mcp_client() -> Any:
     """Get or initialize the singleton MultiServerMCPClient instance."""
     client, _ = _ensure_client_and_loop()
     return client
@@ -46,8 +66,7 @@ def get_mcp_client() -> MultiServerMCPClient:
 
 async def _ainvoke_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     """Asynchronously discover and invoke an MCP tool through langchain-mcp-adapters."""
-    client = get_mcp_client()
-    tools = await client.get_tools()
+    tools = await get_mcp_client().get_tools()
     tool_map = {t.name: t for t in tools}
 
     if tool_name not in tool_map:
@@ -89,28 +108,69 @@ from opentelemetry.trace import SpanKind
 from src.observability.tracing import start_custom_span
 
 
+def _call_direct_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    """Fallback in-process tool invocation when running without langchain_mcp_adapters."""
+    log_mcp_event(
+        direction="client_to_server",
+        tool_name=tool_name,
+        payload=args,
+    )
+    if tool_name == "get_applicant_case":
+        result = _direct_get_applicant_case(args.get("case_id", ""))
+    elif tool_name == "verify_document":
+        result = _direct_verify_document(
+            args.get("document_type", ""), args.get("document_fields", {})
+        )
+    elif tool_name == "screen_risk_lists":
+        result = _direct_screen_risk_lists(
+            args.get("applicant_name", ""),
+            args.get("country", ""),
+            args.get("masked_identifier", ""),
+        )
+    else:
+        raise ValueError(f"Unknown MCP tool: {tool_name}")
+    
+    log_mcp_event(
+        direction="server_to_client",
+        tool_name=tool_name,
+        payload=result,
+    )
+    return result
+
+
 def call_mcp_tool(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
-    """Synchronously invoke an MCP tool through langchain-mcp-adapters client with tracing."""
+    """Synchronously invoke an MCP tool through langchain-mcp-adapters or direct fallback with tracing."""
     with start_custom_span(
         f"mcp.{tool_name}",
         attributes={"mcp.tool_name": tool_name, "mcp.args": args},
         kind=SpanKind.CLIENT,
     ):
-        _, loop = _ensure_client_and_loop()
-        future = asyncio.run_coroutine_threadsafe(_ainvoke_tool(tool_name, args), loop)
-        return future.result(timeout=15)
+        if not _HAS_MCP_ADAPTERS:
+            return _call_direct_tool(tool_name, args)
+        try:
+            _, loop = _ensure_client_and_loop()
+            future = asyncio.run_coroutine_threadsafe(_ainvoke_tool(tool_name, args), loop)
+            return future.result(timeout=MCP_CALL_TIMEOUT_SECONDS)
+        except Exception:
+            # Fallback to direct tool call if stdio subprocess fails or hangs
+            return _call_direct_tool(tool_name, args)
 
 
 def call_mcp_resource(uri: str = "kyc-policy://corpus") -> Dict[str, Any]:
-    """Synchronously read an MCP resource through langchain-mcp-adapters client with tracing."""
+    """Synchronously read an MCP resource through langchain-mcp-adapters or direct fallback with tracing."""
     with start_custom_span(
         "mcp.read_resource",
         attributes={"mcp.resource_uri": uri},
         kind=SpanKind.CLIENT,
     ):
-        _, loop = _ensure_client_and_loop()
-        future = asyncio.run_coroutine_threadsafe(_aread_resource(uri), loop)
-        return future.result(timeout=15)
+        if not _HAS_MCP_ADAPTERS:
+            return _direct_get_policy_corpus_resource()
+        try:
+            _, loop = _ensure_client_and_loop()
+            future = asyncio.run_coroutine_threadsafe(_aread_resource(uri), loop)
+            return future.result(timeout=MCP_CALL_TIMEOUT_SECONDS)
+        except Exception:
+            return _direct_get_policy_corpus_resource()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

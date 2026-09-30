@@ -1,0 +1,25 @@
+=== Starting KYC Copilot Evaluation Suite ===
+Dataset: C:\Users\BALAMURUGANSK\Documents\pro_ject\data\golden_set.json
+Report Destination: 
+C:/Users/BALAMU~1/AppData/Local/Temp/claude/C--Users-BALAMURUGANSK-Documents-pr
+o-ject/03ab2f2c-b966-44c3-b842-294736871542/scratchpad/det_report.json
+Checkpoint File: 
+C:/Users/BALAMU~1/AppData/Local/Temp/claude/C--Users-BALAMURUGANSK-Documents-pr
+o-ject/03ab2f2c-b966-44c3-b842-294736871542/scratchpad/det_checkpoint.json
+Deterministic Only: True
+Key Pool Configured Slots: 5 (Model: gemini-2.5-flash)
+
+Direct use of automatic function calling (AFC) in Models.generate_content is not recommended. Instead, we recommend to use AFC in Chat.send_message. Similarly, direct use of AFC in Models.generate_content_stream is not recommended. Instead, we recommend to use AFC in Chat.send_message_stream.
+[09/28/26 20:59:36] INFO     Processing request of type           server.py[09/28/26 20:59:36]: 733INFO    
+                     Processing request of type                    ListToolsRequest                    server.py :             733
+
+                             ListToolsRequest                                  
+[09/28/26 20:59:38] INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   
+[09/28/26 20:59:39] INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   
+Graph execution failed for case CASE-GOLDEN-001: 
+[09/28/26 21:01:13] INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   
+[09/28/26 21:01:13] INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   

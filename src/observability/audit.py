@@ -11,6 +11,7 @@ from typing import Any, Dict, Optional
 
 from src.config import settings
 from src.guardrails.pii import sanitize_for_log
+from src.tools.tool_logging import append_jsonl
 
 AUDIT_LOG_FILE = settings.LOGS_DIR / "agent_actions.jsonl"
 
@@ -56,8 +57,9 @@ def log_agent_action(
     }
 
     try:
-        with open(AUDIT_LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record) + "\n")
+        # Worker agents run concurrently in the graph fan-out, so the append is
+        # serialized to keep each audit record on its own intact line.
+        append_jsonl(AUDIT_LOG_FILE, record)
     except Exception as e:
         # Logging failure should not crash execution but should be captured
         print(f"[AUDIT LOGGING ERROR]: {e}")

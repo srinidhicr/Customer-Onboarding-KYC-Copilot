@@ -13,7 +13,11 @@ def run_decision_aggregator(state: OnboardingState) -> Dict[str, Any]:
     - PEP match -> REFER
     - HIGH risk rating -> REFER
     - Missing or invalid required documents -> REQUEST_MORE
+    - Verification evidence absent (worker never ran) -> REQUEST_MORE
     - Otherwise -> ACCEPT
+
+    ACCEPT is only reachable when both document verification and risk screening
+    produced evidence for this case; an unscreened case is never auto-cleared.
     """
     case_id = state.get("case_id", "UNKNOWN")
     doc_result = state.get("doc_verification_result") or {}
@@ -52,7 +56,23 @@ def run_decision_aggregator(state: OnboardingState) -> Dict[str, Any]:
         requires_human_review = True
         reasons.append("Mandatory referral: Calculated risk rating is HIGH based on identified risk factors.")
 
-    # 4. Document Checks (Incomplete / Missing -> REQUEST_MORE)
+    # 4. Verification Completeness (absent evidence -> never auto-clear)
+    elif not doc_result or not risk_result:
+        decision = "REQUEST_MORE"
+        status = "DOCUMENTS_REQUIRED"
+        requires_human_review = False
+        if not doc_result:
+            reasons.append(
+                "Document verification evidence is absent for this request; "
+                "identity and address documents must be submitted and verified."
+            )
+        if not risk_result:
+            reasons.append(
+                "Risk screening evidence is absent for this request; "
+                "the case cannot be cleared without PEP and sanctions screening."
+            )
+
+    # 5. Document Checks (Incomplete / Missing -> REQUEST_MORE)
     elif doc_status in ["INCOMPLETE", "FAIL"] or missing_docs:
         decision = "REQUEST_MORE"
         status = "DOCUMENTS_REQUIRED"
@@ -62,7 +82,7 @@ def run_decision_aggregator(state: OnboardingState) -> Dict[str, Any]:
         if doc_exceptions:
             reasons.extend(doc_exceptions)
 
-    # 5. Full Clearance (All checks passed -> ACCEPT)
+    # 6. Full Clearance (All checks passed -> ACCEPT)
     else:
         decision = "ACCEPT"
         status = "APPROVED"

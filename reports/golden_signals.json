@@ -1,0 +1,153 @@
+{
+  "metadata": {
+    "generated_at": "2026-09-28T16:09:26.802508+00:00",
+    "model": "gemini-2.5-flash",
+    "llm_provider": "Google Gemini",
+    "spans_analyzed": 197,
+    "tool_calls_analyzed": 658,
+    "evidence_sources": {
+      "traces": "C:\\Users\\BALAMURUGANSK\\Documents\\pro_ject\\traces\\phoenix_spans.parquet",
+      "tool_calls": "C:\\Users\\BALAMURUGANSK\\Documents\\pro_ject\\logs\\tool_calls.jsonl",
+      "evaluation": "C:\\Users\\BALAMURUGANSK\\Documents\\pro_ject\\reports\\eval_report.json"
+    },
+    "evaluation_timestamp": "2026-09-28T15:59:41.032539+00:00"
+  },
+  "signals": {
+    "p50_latency_ms": 44043.46,
+    "p95_latency_ms": 55171.45,
+    "thinking_latency_ms": 644052.71,
+    "acting_latency_ms": 48446.3,
+    "tool_latency_p50_ms": 2129.18,
+    "tool_latency_p95_ms": 7447.58,
+    "input_tokens": 12077,
+    "output_tokens": 1353,
+    "total_tokens": 13430,
+    "token_source": "mixed_instrumentation_and_estimate",
+    "estimated_cost_usd": 0.007006,
+    "accuracy": 1.0,
+    "hallucination_rate": null
+  },
+  "latency": {
+    "runs_observed": 12,
+    "p50_latency_ms": 44043.46,
+    "p95_latency_ms": 55171.45,
+    "thinking_latency_ms": {
+      "llm_spans": 22,
+      "p50_ms": 35465.68,
+      "p95_ms": 37055.75,
+      "total_ms": 644052.71
+    },
+    "acting_latency_ms": {
+      "tool_and_retriever_spans": 25,
+      "p50_ms": 1830.7,
+      "p95_ms": 3022.52,
+      "total_ms": 48446.3
+    },
+    "latency_by_agent_ms": {
+      "decision_aggregator": {
+        "invocations": 12,
+        "p50_ms": 3.03,
+        "p95_ms": 7.93,
+        "mean_ms": 4.0
+      },
+      "document_agent": {
+        "invocations": 9,
+        "p50_ms": 7159.74,
+        "p95_ms": 9149.34,
+        "mean_ms": 7039.49
+      },
+      "human_review_gate": {
+        "invocations": 4,
+        "p50_ms": 1.5,
+        "p95_ms": 2.04,
+        "mean_ms": 1.51
+      },
+      "policy_agent": {
+        "invocations": 2,
+        "p50_ms": 4545.24,
+        "p95_ms": 8604.56,
+        "mean_ms": 4545.24
+      },
+      "risk_agent": {
+        "invocations": 9,
+        "p50_ms": 4299.58,
+        "p95_ms": 6100.29,
+        "mean_ms": 4664.7
+      },
+      "supervisor": {
+        "invocations": 12,
+        "p50_ms": 36527.59,
+        "p95_ms": 47591.52,
+        "mean_ms": 38412.08
+      }
+    }
+  },
+  "tools": {
+    "total_calls": 658,
+    "total_errors": 7,
+    "error_rate": 0.0106,
+    "p50_ms": 2129.18,
+    "p95_ms": 7447.58,
+    "by_tool": {
+      "retrieve_policy_chunks": {
+        "calls": 123,
+        "errors": 7,
+        "p50_ms": 33.9,
+        "p95_ms": 21730.08
+      },
+      "screen_risk_lists": {
+        "calls": 195,
+        "errors": 0,
+        "p50_ms": 2566.18,
+        "p95_ms": 6003.35
+      },
+      "verify_document": {
+        "calls": 340,
+        "errors": 0,
+        "p50_ms": 2169.28,
+        "p95_ms": 4860.37
+      }
+    }
+  },
+  "tokens_and_cost": {
+    "model": "gemini-2.5-flash",
+    "llm_spans": 22,
+    "instrumented_llm_calls": 5,
+    "token_source": "mixed_instrumentation_and_estimate",
+    "input_tokens": 12077,
+    "output_tokens": 1353,
+    "total_tokens": 13430,
+    "instrumented_total_tokens": 3365,
+    "pricing_usd_per_mtok": {
+      "input": 0.3,
+      "output": 2.5
+    },
+    "estimated_cost_usd": 0.007006,
+    "estimated_input_cost_usd": 0.003623,
+    "estimated_output_cost_usd": 0.003383,
+    "cost_caveat": "Cost is computed from published Gemini list prices, not billed usage. Only spans captured in this process are counted; the DeepEval judge calls Gemini outside the traced graph and is not included."
+  },
+  "quality": {
+    "total_cases": 12,
+    "passed_cases": 0,
+    "pass_rate": 0.0,
+    "deterministic_passed_cases": 12,
+    "deterministic_pass_rate": 1.0,
+    "graph_success_cases": 12,
+    "accuracy": 1.0,
+    "decision_accuracy": 1.0,
+    "routing_accuracy": 1.0,
+    "human_review_accuracy": 1.0,
+    "faithfulness_average": null,
+    "answer_relevancy_average": null,
+    "hallucination_alignment_average": null,
+    "hallucination_rate": null,
+    "llm_judge_coverage": {
+      "total_cases": 12,
+      "successful": 0,
+      "quota_blocked": 12,
+      "error": 0,
+      "skipped": 0
+    }
+  }
+}

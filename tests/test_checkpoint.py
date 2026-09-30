@@ -12,13 +12,17 @@ def test_sqlite_checkpointer_direct_persistence():
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_path = str(Path(tmp_dir) / "test_direct.db")
         checkpointer = create_sqlite_checkpointer(db_path)
-        assert checkpointer is not None
-        assert Path(db_path).exists()
-        # Initialize tables using LangGraph checkpointer setup
-        checkpointer.setup()
-        cursor = checkpointer.conn.cursor()
-        tables = [row[0] for row in cursor.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
-        assert "checkpoints" in tables
+        try:
+            assert checkpointer is not None
+            assert Path(db_path).exists()
+            # Initialize tables using LangGraph checkpointer setup
+            checkpointer.setup()
+            cursor = checkpointer.conn.cursor()
+            tables = [row[0] for row in cursor.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            assert "checkpoints" in tables
+        finally:
+            # Windows cannot remove the temp directory while the DB file is open.
+            checkpointer.conn.close()
 
 
 @pytest.mark.integration

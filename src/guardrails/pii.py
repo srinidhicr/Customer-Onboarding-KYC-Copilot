@@ -9,6 +9,7 @@ Security Invariant:
 import json
 import logging
 import re
+from importlib.util import find_spec
 from typing import Any, Dict, List, Optional, Set, Union
 
 logger = logging.getLogger(__name__)
@@ -62,18 +63,47 @@ PII_PATTERNS = [
     (re.compile(r"\b(\+\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"), "[REDACTED_PHONE]"),
 ]
 
-# Attempt optional Presidio Analyzer / Anonymizer initialization
+# Optional Presidio Analyzer / Anonymizer, initialized on first use.
+# Constructing AnalyzerEngine loads a spaCy pipeline and costs several seconds,
+# so it must not run at import time: this module is imported by the MCP server
+# subprocess on every tool call, where that cost exhausts the call timeout.
 _PRESIDIO_ANALYZER = None
 _PRESIDIO_ANONYMIZER = None
+_PRESIDIO_INIT_ATTEMPTED = False
 
-try:
-    from presidio_analyzer import AnalyzerEngine
-    from presidio_anonymizer import AnonymizerEngine
-    _PRESIDIO_ANALYZER = AnalyzerEngine()
-    _PRESIDIO_ANONYMIZER = AnonymizerEngine()
-    logger.info("Presidio Analyzer and Anonymizer initialized successfully.")
-except Exception:
-    logger.debug("Presidio engine unavailable; operating with deterministic regex & key-redaction engine.")
+SPACY_MODEL_CANDIDATES = ("en_core_web_lg", "en_core_web_md", "en_core_web_sm")
+
+
+def _get_presidio_engines():
+    """Return (analyzer, anonymizer), initializing them once, or (None, None)."""
+    global _PRESIDIO_ANALYZER, _PRESIDIO_ANONYMIZER, _PRESIDIO_INIT_ATTEMPTED
+
+    if _PRESIDIO_INIT_ATTEMPTED:
+        return _PRESIDIO_ANALYZER, _PRESIDIO_ANONYMIZER
+
+    _PRESIDIO_INIT_ATTEMPTED = True
+
+    # Presidio's NLP engine needs a spaCy model. Without one installed,
+    # AnalyzerEngine spends ten seconds resolving the missing model and then
+    # yields no recognizers, so skip it and stay on the regex engine.
+    if not any(find_spec(model) for model in SPACY_MODEL_CANDIDATES):
+        logger.debug(
+            "No spaCy model installed; skipping Presidio and using the "
+            "deterministic regex & key-redaction engine."
+        )
+        return None, None
+
+    try:
+        from presidio_analyzer import AnalyzerEngine
+        from presidio_anonymizer import AnonymizerEngine
+
+        _PRESIDIO_ANALYZER = AnalyzerEngine()
+        _PRESIDIO_ANONYMIZER = AnonymizerEngine()
+        logger.info("Presidio Analyzer and Anonymizer initialized successfully.")
+    except Exception:
+        logger.debug("Presidio engine unavailable; operating with deterministic regex & key-redaction engine.")
+
+    return _PRESIDIO_ANALYZER, _PRESIDIO_ANONYMIZER
 
 
 def mask_pii_text(text: str) -> str:
@@ -84,14 +114,15 @@ def mask_pii_text(text: str) -> str:
     sanitized = text
 
     # Apply Presidio if available
-    if _PRESIDIO_ANALYZER is not None and _PRESIDIO_ANONYMIZER is not None:
+    analyzer, anonymizer = _get_presidio_engines()
+    if analyzer is not None and anonymizer is not None:
         try:
-            results = _PRESIDIO_ANALYZER.analyze(
+            results = analyzer.analyze(
                 text=text,
                 entities=["PHONE_NUMBER", "EMAIL_ADDRESS", "US_SSN", "DATE_TIME", "PASSPORT", "US_DRIVER_LICENSE"],
                 language="en",
             )
-            anonymized = _PRESIDIO_ANONYMIZER.anonymize(text=text, analyzer_results=results)
+            anonymized = anonymizer.anonymize(text=text, analyzer_results=results)
             sanitized = anonymized.text
         except Exception as e:
             logger.warning(f"Presidio anonymization error: {e}. Falling back to regex.")

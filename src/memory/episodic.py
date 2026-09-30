@@ -8,7 +8,10 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from langgraph.checkpoint.sqlite import SqliteSaver
+try:
+    from langgraph.checkpoint.sqlite import SqliteSaver
+except ImportError:
+    from langgraph.checkpoint.memory import MemorySaver as SqliteSaver  # type: ignore[assignment]
 from src.config import settings
 
 
@@ -19,10 +22,15 @@ class EpisodicMemoryManager:
         self.db_path = Path(db_path or settings.SQLITE_DB_PATH)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def get_checkpointer(self) -> SqliteSaver:
+    def get_checkpointer(self) -> Any:
         """Create a new SqliteSaver connection for LangGraph."""
-        conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
-        return SqliteSaver(conn)
+        try:
+            from langgraph.checkpoint.sqlite import SqliteSaver
+            conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+            return SqliteSaver(conn)
+        except Exception:
+            from langgraph.checkpoint.memory import MemorySaver
+            return MemorySaver()
 
     def get_thread_state(self, graph, thread_id: str) -> Optional[Dict[str, Any]]:
         """Retrieve the persisted snapshot for a specific thread_id."""

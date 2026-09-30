@@ -229,9 +229,20 @@ def run_evaluation_suite(
                     ground_truth = case.get("ground_truth_context", "")
                     input_query = user_intent if user_intent != "full_onboarding" else f"Onboard applicant {cid}"
 
+                    # For a policy/FAQ style request the system's answer is the grounded
+                    # policy text, not the onboarding decision rationale. Judging the
+                    # rationale against a policy question measures the wrong artifact.
+                    policy_answer = "\n".join(
+                        f"[{c.get('policy_id', '')}] {c.get('clause_title', '')}: {c.get('excerpt', '')}"
+                        for c in citations
+                        if c.get("excerpt")
+                    )
+                    is_question_style = bool(user_intent) and user_intent != "full_onboarding"
+                    actual_output = policy_answer if (is_question_style and policy_answer) else reasons_str
+
                     test_case = LLMTestCase(
                         input=input_query,
-                        actual_output=reasons_str,
+                        actual_output=actual_output,
                         expected_output=ground_truth,
                         context=citation_texts,
                         retrieval_context=citation_texts,

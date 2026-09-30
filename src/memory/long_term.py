@@ -1,22 +1,25 @@
-"""Tier-3 Semantic Long-Term Memory: LangMem-based persistent memory store.
-
-Provides durable fact storage namespaced strictly by applicant_id, surviving
-process restarts and enabling cross-session recall without PII leakage.
-"""
-
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from langgraph.store.base import BaseStore, Item
 from langgraph.store.memory import InMemoryStore
-import langmem
-from langmem import create_manage_memory_tool, create_search_memory_tool
+try:
+    import langmem
+    from langmem import create_manage_memory_tool, create_search_memory_tool
+    _HAS_LANGMEM = True
+except ImportError:
+    langmem = None
+    create_manage_memory_tool = None
+    create_search_memory_tool = None
+    _HAS_LANGMEM = False
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_STORE_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "langmem_store.json"
+_STORE_LOCK = threading.Lock()
 
 
 class PersistentLangMemStore(InMemoryStore):
@@ -29,29 +32,36 @@ class PersistentLangMemStore(InMemoryStore):
 
     def _load(self) -> None:
         """Load stored memories from disk."""
-        if self.storage_file.exists() and self.storage_file.stat().st_size > 0:
-            try:
-                with open(self.storage_file, "r", encoding="utf-8") as f:
-                    entries = json.load(f)
-                    for entry in entries:
-                        ns = tuple(entry["namespace"])
-                        self.put(ns, entry["key"], entry["value"])
-            except Exception as e:
-                logger.warning(f"Could not load LangMem store from {self.storage_file}: {e}")
+        with _STORE_LOCK:
+            if self.storage_file.exists() and self.storage_file.stat().st_size > 0:
+                try:
+                    with open(self.storage_file, "r", encoding="utf-8") as f:
+                        entries = json.load(f)
+                        for entry in entries:
+                            ns = tuple(entry["namespace"])
+                            super().put(ns, entry["key"], entry["value"])
+                except Exception as e:
+                    logger.debug(f"Could not load LangMem store from {self.storage_file}: {e}")
 
     def _save(self) -> None:
         """Persist in-memory store to disk."""
-        self.storage_file.parent.mkdir(parents=True, exist_ok=True)
-        entries = []
-        for ns, key_dict in self._data.items():
-            for key, item in key_dict.items():
-                entries.append({
-                    "namespace": list(ns),
-                    "key": key,
-                    "value": item.value,
-                })
-        with open(self.storage_file, "w", encoding="utf-8") as f:
-            json.dump(entries, f, indent=2)
+        with _STORE_LOCK:
+            self.storage_file.parent.mkdir(parents=True, exist_ok=True)
+            entries = []
+            for ns, key_dict in self._data.items():
+                for key, item in key_dict.items():
+                    entries.append({
+                        "namespace": list(ns),
+                        "key": key,
+                        "value": item.value,
+                    })
+            tmp_file = self.storage_file.with_suffix(".tmp")
+            try:
+                with open(tmp_file, "w", encoding="utf-8") as f:
+                    json.dump(entries, f, indent=2)
+                tmp_file.replace(self.storage_file)
+            except Exception as e:
+                logger.debug(f"Could not save LangMem store: {e}")
 
     def put(self, namespace: Tuple[str, ...], key: str, value: Dict[str, Any], index: Optional[Any] = None) -> None:
         super().put(namespace, key, value, index=index)
@@ -100,6 +110,8 @@ class SemanticMemoryManager:
 
     def get_search_memory_tool(self, applicant_id: str):
         """Create a native LangMem search tool bound to this applicant's isolated namespace."""
+        if not _HAS_LANGMEM or create_search_memory_tool is None:
+            return None
         namespace = self._get_namespace(applicant_id)
         return create_search_memory_tool(
             namespace=namespace,
@@ -109,6 +121,8 @@ class SemanticMemoryManager:
 
     def get_manage_memory_tool(self, applicant_id: str):
         """Create a native LangMem management tool bound to this applicant's isolated namespace."""
+        if not _HAS_LANGMEM or create_manage_memory_tool is None:
+            return None
         namespace = self._get_namespace(applicant_id)
         return create_manage_memory_tool(
             namespace=namespace,

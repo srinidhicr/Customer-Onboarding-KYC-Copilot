@@ -1,15 +1,48 @@
 """Tests for Chroma RAG Tool and Policy Agent Integration."""
 
 import pytest
-from src.tools.rag_tool import retrieve_policy_chunks, get_policy_collection
+from src.tools.rag_tool import (
+    chroma_native_index_available,
+    get_local_policy_index,
+    get_policy_collection,
+    load_policy_chunks,
+    retrieve_policy_chunks,
+)
 from src.agents.policy_agent import run_policy_agent
 from src.state import create_initial_state
 
 
 def test_chroma_collection_indexing():
-    """Verify Chroma collection indexes all policy files."""
+    """Verify the Chroma collection indexes all policy files.
+
+    Chroma is the primary vector store, but its compiled index cannot run on
+    every host. Where it cannot, the fallback index is asserted instead by
+    test_local_policy_index_indexing so corpus coverage is never skipped.
+    """
+    if not chroma_native_index_available():
+        pytest.skip("Chroma native vector index unavailable on this host")
     collection = get_policy_collection()
     assert collection.count() > 0
+
+
+def test_local_policy_index_indexing():
+    """Verify the fallback index covers the whole policy corpus."""
+    chunks = load_policy_chunks()
+    assert len(chunks) > 0
+    assert len({c["policy_id"] for c in chunks}) >= 7
+
+    index = get_local_policy_index()
+    assert len(index) == len(chunks)
+
+
+def test_local_policy_index_ranks_expected_clause():
+    """Verify the fallback index ranks the address-recency clause first."""
+    results = get_local_policy_index().query(
+        "maximum age of a utility bill used as proof of address", top_k=3
+    )
+    assert len(results) == 3
+    assert results[0]["policy_id"] == "KYC-001"
+    assert results[0]["distance"] <= results[-1]["distance"]
 
 
 def test_retrieve_policy_chunks_passport():
